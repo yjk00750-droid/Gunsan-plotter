@@ -1,0 +1,32 @@
+{
+  "name": "군산 보조 플로터",
+  "short_name": "군산플로터",
+  "description": "군산 앞바다 오프라인 보조 차트플로터 — 수심·어초·침선 좌표, GPS, 어획 기록",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#0b4f6c",
+  "background_color": "#f4f7fb",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

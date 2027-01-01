@@ -1,0 +1,2164 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide data-theme="day">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>군산 보조 플로터</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b4f6c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="군산플로터">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{
+  --font: Pretendard, system-ui, -apple-system, 'Malgun Gothic', sans-serif;
+  --dur: .14s;
+}
+html[data-theme="day"]{
+  color-scheme: light;
+  --bg:#e9eef2; --panel:#ffffff; --panel-2:#f1f4f7; --card-glass:rgba(255,255,255,.93); --card-glass-dim:rgba(255,255,255,.78);
+  --text:#0c1218; --muted:#56616d; --line:#d2dae1;
+  --key:#0b5c85; --on-key:#ffffff; --accent:#0b6e99;
+  --danger:#b91c1c;
+  --shadow:0 10px 30px rgb(15 35 55 / .22);
+  --toast-bg:rgba(12,20,28,.93); --toast-fg:#ffffff;
+}
+html[data-theme="night"]{
+  color-scheme: dark;
+  --bg:#050a0f; --panel:#0c131a; --panel-2:#131d27; --card-glass:rgba(9,15,21,.92); --card-glass-dim:rgba(9,15,21,.74);
+  --text:#e7eef4; --muted:#97a8b7; --line:#24323f;
+  --key:#ffb000; --on-key:#12100a; --accent:#ffb000;
+  --danger:#ff8a8a;
+  --shadow:0 10px 30px rgb(0 0 0 / .6);
+  --toast-bg:rgba(20,28,36,.96); --toast-fg:#f3f7fa;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;height:100%}
+body{
+  height:100dvh; display:flex; flex-direction:column; overflow:hidden;
+  background:var(--bg); color:var(--text); font-family:var(--font);
+  font-variant-numeric:tabular-nums; font-size:15px; line-height:1.4;
+  -webkit-tap-highlight-color:transparent; word-break:keep-all;
+}
+button, input{font:inherit; color:inherit}
+button{cursor:pointer}
+button:focus-visible, input:focus-visible, summary:focus-visible{outline:2.5px solid var(--accent); outline-offset:2px}
+button:active{transform:scale(.98)}
+h1,h2,h3{margin:0}
+
+/* ---------------- top bar ---------------- */
+.topbar{
+  display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:8px 14px;
+  padding:8px 12px; padding-top:calc(8px + env(safe-area-inset-top));
+  background:var(--panel); border-bottom:1px solid var(--line); z-index:10; flex:0 0 auto;
+}
+.brand{display:flex; flex-direction:column; gap:2px; min-width:0}
+.brand h1{font-size:17px; font-weight:800; letter-spacing:-.02em; white-space:nowrap}
+.brand .safety{
+  display:inline-flex; align-items:center; gap:5px; white-space:nowrap;
+  font-size:11px; font-weight:700; color:var(--danger);
+}
+.brand .safety::before{content:""; width:7px; height:7px; border-radius:50%; background:currentColor}
+.live{display:flex; gap:7px; justify-content:flex-end; min-width:0}
+.lv{
+  display:flex; flex-direction:column; gap:1px; min-width:0;
+  background:var(--panel-2); border:1px solid var(--line); border-radius:12px; padding:5px 10px;
+}
+.lv .lbl{font-size:10.5px; font-weight:700; color:var(--muted); white-space:nowrap}
+.lv .val{font-size:16px; font-weight:800; white-space:nowrap; display:flex; align-items:baseline; gap:3px}
+.lv .val small{font-size:11px; font-weight:700; color:var(--muted)}
+.lv.pos{flex:1 1 auto; min-width:0}
+.lv.pos .val{font-size:17px; color:var(--text)}
+.lv.pos .val small{font-weight:700}
+.top-actions{display:flex; gap:6px}
+.tbtn{
+  min-width:46px; height:46px; padding:0 12px; border-radius:13px; border:1px solid var(--line);
+  background:var(--panel-2); font-weight:700; font-size:13.5px; white-space:nowrap;
+  display:inline-flex; align-items:center; justify-content:center; gap:5px;
+}
+.tbtn.on{background:var(--accent); color:var(--on-key); border-color:transparent}
+
+@media (max-width: 880px){
+  .topbar{grid-template-columns:1fr auto; gap:6px 8px}
+  .top-actions{grid-column:2; grid-row:1}
+  .live{grid-column:1 / -1; grid-row:2; display:grid; grid-template-columns:repeat(3, 1fr); gap:5px}
+  .lv{padding:4px 8px; border-radius:10px}
+  .lv.pos{grid-column:1 / -1}
+  .lv.pos .val{font-size:18px}
+  .lv .val{font-size:15px}
+}
+
+/* ---------------- stage / chart ---------------- */
+.stage{position:relative; flex:1 1 auto; min-height:0; overflow:hidden; background:#1f4f73}
+#chart{position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; cursor:grab}
+#chart:active{cursor:grabbing}
+.layerbar{
+  position:absolute; left:8px; top:8px; right:78px; display:flex; gap:6px; overflow-x:auto;
+  padding:2px 4px 2px 2px; z-index:4; scrollbar-width:none;
+}
+.layerbar::-webkit-scrollbar{display:none}
+.lchip{
+  flex:0 0 auto; min-height:44px; padding:0 12px; border-radius:999px;
+  border:1px solid var(--line); background:var(--card-glass); color:var(--text);
+  font-weight:700; font-size:13px; display:inline-flex; align-items:center; gap:6px;
+  box-shadow:0 2px 8px rgb(0 0 0 / .12); white-space:nowrap; backdrop-filter:blur(6px);
+}
+.lchip::before{content:""; width:9px; height:9px; border-radius:50%; background:var(--accent); flex:0 0 auto}
+.lchip[aria-pressed="false"]{color:var(--muted); border-style:dashed; background:var(--card-glass-dim)}
+.lchip[aria-pressed="false"]::before{background:transparent; box-shadow:inset 0 0 0 1.5px var(--muted)}
+.lchip.spchip::before{background:var(--spc,var(--accent))}
+
+.maptools{position:absolute; right:8px; top:8px; display:flex; flex-direction:column; gap:7px; z-index:4}
+.maptools button{
+  min-width:52px; height:48px; padding:0 8px; border-radius:14px; border:1px solid var(--line);
+  background:var(--card-glass); color:var(--text); font-weight:800; font-size:20px; line-height:1;
+  box-shadow:0 2px 8px rgb(0 0 0 / .14); backdrop-filter:blur(6px);
+}
+.maptools button.txt{font-size:12px; letter-spacing:-.02em}
+.maptools button[aria-pressed="true"]{background:var(--accent); color:var(--on-key); border-color:transparent}
+
+/* selected card / nav strip */
+.selcard{
+  position:absolute; left:10px; bottom:10px; width:min(352px, calc(100% - 20px));
+  max-height:52%; overflow-y:auto; display:flex; flex-direction:column; gap:8px;
+  background:var(--card-glass); backdrop-filter:blur(10px); border:1px solid var(--line);
+  border-radius:18px; box-shadow:var(--shadow); padding:11px 12px; z-index:6;
+}
+.selcard[hidden]{display:none}
+.navstrip{
+  display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+  background:var(--key); color:var(--on-key); border-radius:12px; padding:8px 10px;
+}
+.navstrip .nt{font-weight:800; font-size:13.5px; flex:1 1 120px; min-width:0}
+.navstrip .nd{font-size:12.5px; font-weight:700; white-space:nowrap}
+.navstrip button{
+  min-height:36px; padding:0 11px; border-radius:10px; border:0; background:rgb(255 255 255 / .22);
+  color:inherit; font-weight:800; font-size:12.5px;
+}
+html[data-theme="night"] .navstrip button{background:rgb(0 0 0 / .22)}
+.selcard h3{font-size:16px; font-weight:800; display:flex; align-items:center; gap:6px; flex-wrap:wrap; line-height:1.25}
+.tag{
+  font-size:11px; font-weight:700; padding:2px 7px; border-radius:999px;
+  background:var(--panel-2); color:var(--muted); border:1px solid var(--line); white-space:nowrap;
+}
+.tag.warn{color:var(--danger); border-color:currentColor}
+.selrow{display:flex; justify-content:space-between; gap:10px; font-size:13px}
+.selrow .k{color:var(--muted); flex:0 0 auto; font-weight:600}
+.selrow .v{text-align:right; font-weight:600; min-width:0; overflow-wrap:anywhere}
+.selacts{display:flex; gap:6px; flex-wrap:wrap}
+.selacts .btn{flex:1 1 auto}
+
+.toast{
+  position:absolute; left:50%; bottom:16px; transform:translate(-50%, 10px);
+  background:var(--toast-bg); color:var(--toast-fg); padding:10px 16px; border-radius:999px;
+  font-size:13.5px; font-weight:700; opacity:0; pointer-events:none; z-index:40;
+  transition:opacity .18s ease, transform .18s ease; max-width:calc(100% - 24px); text-align:center;
+  box-shadow:0 6px 20px rgb(0 0 0 / .3);
+}
+.toast.show{opacity:1; transform:translate(-50%, 0)}
+
+/* ---------------- bottom bar ---------------- */
+.bottombar{flex:0 0 auto; background:var(--panel); border-top:1px solid var(--line); z-index:10}
+.bb-inner{
+  display:grid; grid-template-columns:repeat(3, 1fr); gap:7px;
+  padding:8px 10px calc(8px + env(safe-area-inset-bottom)); max-width:1240px; margin:0 auto;
+}
+.bt{
+  min-height:52px; padding:4px 6px; border-radius:14px; border:1px solid var(--line);
+  background:var(--panel-2); color:var(--text); font-weight:800; font-size:14px;
+  display:flex; align-items:center; justify-content:center; gap:6px; line-height:1.15;
+  white-space:nowrap;
+}
+.bt .ico{font-size:16px; line-height:1}
+.bt.primary{background:var(--key); color:var(--on-key); border-color:transparent}
+.bt.primary .dot{width:9px; height:9px; border-radius:50%; background:currentColor; opacity:.55}
+.bt.primary.on{background:var(--danger); color:#fff}
+html[data-theme="night"] .bt.primary.on{background:#d9483b; color:#fff}
+.bt.primary.on .dot{opacity:1; animation:blink 1.1s steps(2, start) infinite}
+@keyframes blink{to{visibility:hidden}}
+.bt.catch{background:var(--accent); color:var(--on-key); border-color:transparent}
+.bt[aria-pressed="true"]{background:var(--key); color:var(--on-key); border-color:transparent}
+@media (min-width: 900px){
+  .bb-inner{grid-template-columns:repeat(6, 1fr); gap:9px; padding:10px 14px 10px; min-height:0}
+  .bt{min-height:54px; font-size:15.5px}
+  .brand h1{font-size:19px}
+  .lv .val{font-size:18px}
+  .lv.pos .val{font-size:20px}
+}
+
+/* ---------------- sheet ---------------- */
+.sheet-wrap{position:fixed; inset:0; z-index:60}
+.sheet-wrap[hidden]{display:none}
+.sheet-bg{position:absolute; inset:0; background:rgb(0 0 0 / .45)}
+.sheet{
+  position:absolute; left:0; right:0; bottom:0; max-height:90dvh; display:flex; flex-direction:column;
+  background:var(--panel); color:var(--text); border-radius:22px 22px 0 0; box-shadow:var(--shadow);
+  animation:rise .18s ease-out;
+}
+@keyframes rise{from{transform:translateY(24px); opacity:.4} to{transform:none; opacity:1}}
+@media (min-width: 900px){
+  .sheet{
+    left:auto; right:0; top:0; bottom:0; width:min(440px, 44vw); max-height:none;
+    border-radius:22px 0 0 22px; animation:none;
+  }
+}
+.sheet-body{display:flex; flex-direction:column; min-height:0; flex:1 1 auto; overflow:hidden}
+.sh-head{
+  display:flex; justify-content:space-between; align-items:flex-start; gap:10px;
+  padding:14px 16px 10px; border-bottom:1px solid var(--line); flex:0 0 auto;
+  padding-top:calc(14px + env(safe-area-inset-top));
+}
+.sh-head h2{font-size:18px; font-weight:800; letter-spacing:-.01em}
+.sh-head p{margin:2px 0 0; font-size:12px; color:var(--muted)}
+.iconbtn{
+  width:44px; height:44px; border-radius:12px; border:1px solid var(--line);
+  background:var(--panel-2); font-size:16px; font-weight:700; flex:0 0 auto;
+}
+.sh-scroll{
+  flex:1 1 auto; overflow-y:auto; -webkit-overflow-scrolling:touch;
+  padding:12px 16px calc(22px + env(safe-area-inset-bottom));
+  display:flex; flex-direction:column; gap:12px;
+}
+.lbl{font-size:12px; color:var(--muted); font-weight:700}
+.srcbox{background:var(--panel-2); border:1px solid var(--line); border-radius:14px; padding:10px 12px; display:flex; flex-direction:column; gap:8px}
+.srcline{display:flex; justify-content:space-between; gap:10px; font-size:13.5px; align-items:baseline}
+.srcline b{font-weight:700; text-align:right; min-width:0; overflow-wrap:anywhere}
+.seg{display:flex; gap:6px}
+.seg button{
+  flex:1; min-height:44px; border-radius:12px; border:1px solid var(--line);
+  background:var(--panel); font-weight:700; font-size:13.5px;
+}
+.seg button[aria-pressed="true"]{background:var(--key); color:var(--on-key); border-color:transparent}
+.seg button:disabled{opacity:.45}
+
+.qtyline{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+.step{
+  width:48px; height:48px; border-radius:13px; border:1px solid var(--line);
+  background:var(--panel-2); font-size:24px; font-weight:700; line-height:1; flex:0 0 auto;
+}
+.qtynum{min-width:34px; text-align:center; font-size:21px; font-weight:800}
+.unit{font-size:13px; color:var(--muted); font-weight:700}
+.memo{
+  flex:1 1 150px; min-width:0; height:48px; border-radius:13px; border:1px solid var(--line);
+  background:var(--panel-2); padding:0 12px; font-size:16px; color:var(--text);
+  -webkit-appearance:none; appearance:none;
+}
+.memo::placeholder{color:var(--muted); opacity:.85}
+.field{display:flex; flex-direction:column; gap:5px}
+.field input{
+  height:48px; border-radius:13px; border:1px solid var(--line); background:var(--panel-2);
+  padding:0 12px; font-size:16px; color:var(--text); width:100%; -webkit-appearance:none; appearance:none;
+}
+
+.spgrid{display:grid; grid-template-columns:repeat(2, 1fr); gap:8px}
+.spbtn{
+  display:flex; align-items:center; gap:10px; min-height:66px; padding:8px 10px;
+  border-radius:16px; border:1.5px solid var(--line); background:var(--panel);
+  font-weight:800; font-size:16.5px; text-align:left;
+}
+.spbtn.on{border-color:var(--key); box-shadow:inset 0 0 0 1.5px var(--key)}
+.spmark{
+  width:36px; height:36px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center;
+  color:#fff; font-weight:800; font-size:15px; flex:0 0 auto; border:2px solid rgb(255 255 255 / .85);
+}
+html[data-theme="night"] .spmark{color:#0b1016; border-color:rgb(0 0 0 / .45)}
+.hint{margin:0; font-size:12.5px; color:var(--muted); line-height:1.45}
+.fold{background:var(--panel-2); border:1px solid var(--line); border-radius:14px; padding:2px 12px}
+.fold summary{
+  min-height:46px; display:flex; align-items:center; font-weight:800; font-size:13.5px;
+  cursor:pointer; list-style:none;
+}
+.fold summary::-webkit-details-marker{display:none}
+.fold summary::after{content:"＋"; margin-left:auto; color:var(--muted); font-weight:700}
+.fold[open] summary::after{content:"－"}
+.chips{display:flex; gap:6px; flex-wrap:wrap; padding:0 0 10px}
+.chip{
+  min-height:44px; padding:0 12px; border-radius:999px; border:1px solid var(--line);
+  background:var(--panel); font-weight:700; font-size:13px; display:inline-flex; align-items:center; gap:6px;
+}
+.chip.on{background:var(--key); color:var(--on-key); border-color:transparent}
+.chip .dot{width:11px; height:11px; border-radius:50%; flex:0 0 auto}
+
+.btn{
+  min-height:46px; padding:0 14px; border-radius:13px; border:1px solid var(--line);
+  background:var(--panel); font-weight:800; font-size:14px; display:inline-flex; align-items:center; justify-content:center; gap:6px;
+}
+.btn.primary{background:var(--key); color:var(--on-key); border-color:transparent}
+.btn.danger{color:var(--danger); border-color:currentColor}
+.btn.sm{min-height:42px; font-size:13px; padding:0 11px}
+.btn.full{width:100%}
+.btn[disabled]{opacity:.45}
+.filebtn{position:relative; overflow:hidden}
+.filebtn input{position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer}
+
+.periods{display:flex; gap:6px; overflow-x:auto; padding-bottom:4px; scrollbar-width:none}
+.periods::-webkit-scrollbar{display:none}
+.pchip{
+  flex:0 0 auto; min-height:44px; padding:0 14px; border-radius:999px; border:1px solid var(--line);
+  background:var(--panel-2); font-weight:800; font-size:13.5px; white-space:nowrap;
+}
+.pchip.on{background:var(--key); color:var(--on-key); border-color:transparent}
+.reco{background:var(--panel-2); border:1px solid var(--line); border-radius:16px; padding:12px 14px}
+.reco .kicker{font-size:12px; font-weight:800; color:var(--muted)}
+.reco .big{font-size:23px; font-weight:800; display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; margin-top:2px}
+.reco .big small{font-size:13px; font-weight:700; color:var(--muted)}
+.rank{display:flex; flex-direction:column; gap:7px}
+.rankrow{
+  display:flex; flex-direction:column; gap:6px; width:100%; text-align:left;
+  padding:9px 11px; border-radius:13px; border:1.5px solid transparent; background:var(--panel-2);
+}
+.rankrow.on{border-color:var(--key)}
+.rankrow .top{display:flex; align-items:center; gap:8px; width:100%}
+.rankrow .nm{font-weight:800; font-size:15px}
+.rankrow .num{margin-left:auto; font-size:12.5px; font-weight:700; color:var(--muted); white-space:nowrap}
+.bar{height:7px; border-radius:99px; background:var(--line); overflow:hidden}
+.bar i{display:block; height:100%; border-radius:99px}
+.dot{width:13px; height:13px; border-radius:50%; flex:0 0 auto}
+.spotcard{
+  display:flex; gap:10px; align-items:center; justify-content:space-between;
+  background:var(--panel-2); border:1px solid var(--line); border-radius:14px; padding:10px 11px;
+}
+.spotcard .co{font-size:14px; font-weight:800}
+.spotcard .meta{font-size:12px; color:var(--muted); margin-top:2px; display:flex; gap:6px; flex-wrap:wrap; align-items:center}
+.spdot{display:inline-flex; align-items:center; gap:4px; font-weight:700; color:var(--text)}
+.spdot i{width:9px; height:9px; border-radius:50%; display:inline-block}
+.empty{border:1.5px dashed var(--line); border-radius:16px; padding:18px 16px; text-align:center; color:var(--muted); font-size:13.5px}
+.empty b{display:block; color:var(--text); font-size:15px; margin-bottom:6px}
+.sec-title{font-size:13px; font-weight:800; color:var(--muted); display:flex; align-items:center; gap:8px}
+.sec-title::after{content:""; flex:1; height:1px; background:var(--line)}
+.warning{
+  background:rgb(220 38 38 / .09); border:1px solid rgb(220 38 38 / .4); border-radius:14px;
+  padding:10px 12px; font-size:13px; font-weight:700; line-height:1.45;
+}
+.src-list{display:flex; flex-direction:column; gap:9px; font-size:13px; line-height:1.5}
+.src-list b{font-weight:800}
+.src-list p{margin:0}
+.kv{display:grid; grid-template-columns:auto 1fr; gap:4px 10px; font-size:13px}
+.kv dt{color:var(--muted); font-weight:700}
+.kv dd{margin:0; font-weight:600; overflow-wrap:anywhere}
+.list{display:flex; flex-direction:column; gap:6px}
+.listrow{
+  display:flex; align-items:center; gap:6px; background:var(--panel-2); border:1px solid var(--line);
+  border-radius:13px; padding:6px 6px 6px 11px; min-height:56px;
+}
+.listrow .li-main{flex:1; min-width:0}
+.listrow .li-name{font-weight:800; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.listrow .li-sub{font-size:11.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.count-tag{font-size:11.5px; font-weight:800; color:var(--muted)}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <h1>군산 보조 플로터</h1>
+    <span class="safety">보조 참고용 · 정식 해도 아님</span>
+  </div>
+  <div class="live" id="live">
+    <div class="lv pos">
+      <span class="lbl">현재 위치 <span id="gpsState">GPS 꺼짐</span></span>
+      <span class="val" id="lvPos">—</span>
+    </div>
+    <div class="lv">
+      <span class="lbl">속력 SOG</span>
+      <span class="val"><b id="lvSog">–</b><small>kn</small></span>
+    </div>
+    <div class="lv">
+      <span class="lbl">침로 COG</span>
+      <span class="val"><b id="lvCog">–</b></span>
+    </div>
+    <div class="lv">
+      <span class="lbl">GPS 정확도</span>
+      <span class="val"><small>±</small><b id="lvAcc">–</b><small>m</small></span>
+    </div>
+  </div>
+  <div class="top-actions">
+    <button class="tbtn" id="btnTheme" type="button" aria-label="주간/야간 전환">🌙 야간</button>
+    <button class="tbtn" id="btnInfo" type="button" aria-label="데이터 출처와 한계">ⓘ 출처</button>
+  </div>
+</header>
+
+<main class="stage" id="stage">
+  <canvas id="chart" aria-label="군산 앞바다 수심·어초·침선 차트"></canvas>
+
+  <div class="layerbar" id="layerBar" role="group" aria-label="지도 레이어"></div>
+
+  <div class="maptools" role="group" aria-label="지도 도구">
+    <button type="button" id="btnZoomIn" aria-label="확대">＋</button>
+    <button type="button" id="btnZoomOut" aria-label="축소">－</button>
+    <button type="button" id="btnLocate" class="txt" aria-label="내 위치로 이동">내 위치</button>
+    <button type="button" id="btnFit" class="txt" aria-label="전체 보기">전체</button>
+  </div>
+
+  <div class="selcard" id="selcard" hidden></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</main>
+
+<nav class="bottombar" aria-label="플로터 조작">
+  <div class="bb-inner">
+    <button class="bt primary" id="btnGps" type="button" aria-pressed="false"><span class="dot"></span><span class="bt-lbl">GPS 시작</span></button>
+    <button class="bt" id="btnFollow" type="button" aria-pressed="false"><span class="ico">◎</span><span class="bt-lbl">따라가기</span></button>
+    <button class="bt catch" id="btnCatch" type="button"><span class="ico">＋</span><span>어획 마크</span></button>
+    <button class="bt" id="btnWp" type="button"><span class="ico">◇</span><span>포인트 찍기</span></button>
+    <button class="bt" id="btnStats" type="button"><span class="ico">▤</span><span>통계·추천</span></button>
+    <button class="bt" id="btnGpx" type="button"><span class="ico">⇅</span><span>GPX·목록</span></button>
+  </div>
+</nav>
+
+<div class="sheet-wrap" id="sheetWrap" hidden>
+  <div class="sheet-bg" data-act="close-sheet"></div>
+  <section class="sheet" role="dialog" aria-modal="true" aria-label="플로터 패널">
+    <div class="sheet-body" id="sheetBody"></div>
+  </section>
+</div>
+
+<script src="core.js"></script>
+<script src="data_points.js"></script>
+<script src="data_bathy.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = window.PlotterCore;
+  var PTS = window.GUNSAN_POINTS;
+  var BATHY = window.GUNSAN_BATHY;
+  var store = null;
+  try { store = window.localStorage; } catch (e) { store = null; }
+
+  /* ============================================================
+     상태
+     ============================================================ */
+  var BBOX = { minLat: 35.65, maxLat: 36.20, minLon: 125.85, maxLon: 126.75 };
+  var COS0 = Math.cos(36.0 * Math.PI / 180);
+  var M_PER_DEG = 111132;
+
+  var S = {
+    theme: 'day',
+    view: { lat: (BBOX.minLat + BBOX.maxLat) / 2, lon: (BBOX.minLon + BBOX.maxLon) / 2, zoom: 1 },
+    layers: { bathy: true, reef: true, wreck: true, custom: true, catch: true, track: true, grid: true },
+    spFilter: {},
+    gps: { active: false, watchId: null, lat: null, lon: null, acc: null, sog: null, cog: null, ts: 0, lastFix: null, err: null },
+    follow: false,
+    track: [],
+    lastTrackSave: 0,
+    catches: [],
+    waypoints: [],
+    selected: null,
+    nav: null,
+    sheet: null,
+    sheetCtx: {},
+    statsPeriod: { mode: 'now', month: new Date().getMonth() + 1 },
+    statsSp: null,
+    pendingImport: null,
+    hint: true
+  };
+  C.SPECIES.forEach(function (sp) { S.spFilter[sp.id] = true; });
+
+  var reefs = PTS.reefs.map(function (r) {
+    return { kind: 'reef', lat: r[0], lon: r[1], name: r[2], area: r[3], year: r[4], date: r[5],
+             type: r[6], qty: r[7], areaHa: r[8], est: !!r[9], note: r[10] || '' };
+  });
+  var wrecks = PTS.wrecks.map(function (w) {
+    return { kind: 'wreck', lat: w[0], lon: w[1], name: w[2], year: w[3], date: w[4], type: w[5],
+             tonnage: w[6], depth: w[7], hazard: w[8], posNote: w[9] || '', rawCoord: w[10] || '', unclear: !!w[11] };
+  });
+  var places = PTS.meta.places.map(function (p) { return { name: p[0], lat: p[1], lon: p[2] }; });
+
+  var BAND_COLORS = {
+    day: ['#d5edf5', '#c2e4f1', '#add9eb', '#95cbe3', '#7abbda', '#60a8cd', '#4892bc', '#357caa', '#286694'],
+    night: ['#0f2836', '#0d2330', '#0c202b', '#0a1c26', '#091923', '#08161f', '#07131b', '#060f16', '#050c12']
+  };
+  var PAL = {
+    day: {
+      seaDeep: '#1f4f73', land: '#e9e3d1', landLine: '#6f6a56',
+      contour: 'rgba(35,95,128,.62)', contourMajor: 'rgba(18,68,96,.9)',
+      grid: 'rgba(15,70,100,.26)', gridText: '#124a68', gridHalo: 'rgba(240,248,252,.86)',
+      place: '#173b4f', placeHalo: 'rgba(238,247,251,.86)',
+      reef: '#0e7490', reefLine: '#0a4a5c', wreck: '#c2410c', wreckLine: '#7c2a08',
+      wp: '#111827', wpFill: '#ffffff',
+      track: '#0f172a', trackHalo: 'rgba(255,255,255,.88)',
+      vessel: '#e11d48', vesselLine: '#ffffff', acc: '#e11d48',
+      nav: '#0f172a', navHalo: 'rgba(255,255,255,.92)',
+      label: '#0b2a3c', labelHalo: 'rgba(236,246,251,.92)',
+      scale: '#0b2a3c', scaleHalo: 'rgba(236,246,251,.86)',
+      catchText: '#ffffff', sel: '#0b5c85', attrib: 'rgba(8,32,48,.72)'
+    },
+    night: {
+      seaDeep: '#050e15', land: '#1a222c', landLine: '#5d6d7e',
+      contour: 'rgba(58,132,165,.6)', contourMajor: 'rgba(96,180,214,.85)',
+      grid: 'rgba(90,150,185,.22)', gridText: '#7db3cc', gridHalo: 'rgba(4,10,16,.86)',
+      place: '#a8cadb', placeHalo: 'rgba(4,10,16,.86)',
+      reef: '#4cc3e6', reefLine: '#0d3d50', wreck: '#ff8a4c', wreckLine: '#ffbf9a',
+      wp: '#f4f5f7', wpFill: '#0c131a',
+      track: '#ffb000', trackHalo: 'rgba(0,0,0,.78)',
+      vessel: '#ff7043', vesselLine: '#000000', acc: '#ff7043',
+      nav: '#6fdcff', navHalo: 'rgba(0,0,0,.82)',
+      label: '#dceef7', labelHalo: 'rgba(4,10,16,.92)',
+      scale: '#d8e9f2', scaleHalo: 'rgba(4,10,16,.88)',
+      catchText: '#0b1016', sel: '#ffb000', attrib: 'rgba(210,232,244,.62)'
+    }
+  };
+  function pal() { return PAL[S.theme]; }
+  function esc(s) { return C.escXml(s == null ? '' : s); }
+
+  /* ============================================================
+     DOM
+     ============================================================ */
+  var $ = function (id) { return document.getElementById(id); };
+  var canvas = $('chart'), ctx = canvas.getContext('2d');
+  var stage = $('stage'), layerBar = $('layerBar'), selcard = $('selcard'), toastEl = $('toast');
+  var lvPos = $('lvPos'), lvSog = $('lvSog'), lvCog = $('lvCog'), lvAcc = $('lvAcc'), gpsState = $('gpsState');
+  var btnGps = $('btnGps'), btnFollow = $('btnFollow'), btnTheme = $('btnTheme');
+  var sheetWrap = $('sheetWrap'), sheetBody = $('sheetBody');
+
+  /* ============================================================
+     지도 좌표계 / 크기
+     ============================================================ */
+  var W = 0, H = 0, dpr = 1, kFit = 500;
+  var hits = [];
+  var basePaths = null;   // {bands:[Path2D], contours:[{lv,path}], land:Path2D}
+
+  function kNow() { return kFit * S.view.zoom; }
+  function project(lat, lon) {
+    var k = kNow();
+    return [W / 2 + (lon - S.view.lon) * k * COS0, H / 2 - (lat - S.view.lat) * k];
+  }
+  function unproject(x, y) {
+    var k = kNow();
+    return [S.view.lat - (y - H / 2) / k, S.view.lon + (x - W / 2) / (k * COS0)];
+  }
+  function computeFit() {
+    var latSpan = (BBOX.maxLat - BBOX.minLat) + 0.06;
+    var lonSpan = (BBOX.maxLon - BBOX.minLon) + 0.10;
+    kFit = Math.min(H / latSpan, W / (lonSpan * COS0));
+    if (!isFinite(kFit) || kFit <= 0) kFit = 500;
+  }
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function clampView() {
+    S.view.lat = clamp(S.view.lat, BBOX.minLat + 0.012, BBOX.maxLat - 0.012);
+    S.view.lon = clamp(S.view.lon, BBOX.minLon + 0.012, BBOX.maxLon - 0.012);
+  }
+  function zoomAt(px, py, factor) {
+    var g = unproject(px, py);
+    S.view.zoom = clamp(S.view.zoom * factor, 1, 40);
+    var k = kNow();
+    S.view.lat = g[0] + (py - H / 2) / k;
+    S.view.lon = g[1] - (px - W / 2) / (k * COS0);
+    clampView();
+    draw();
+  }
+  function panBy(dx, dy) {
+    var k = kNow();
+    S.view.lon -= dx / (k * COS0);
+    S.view.lat += dy / k;
+    clampView();
+    draw();
+  }
+  function resize() {
+    var r = stage.getBoundingClientRect();
+    W = Math.max(1, Math.round(r.width));
+    H = Math.max(1, Math.round(r.height));
+    dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    computeFit();
+    clampView();
+    draw();
+  }
+
+  /* ============================================================
+     데이터 경로(Path2D) 준비
+     ============================================================ */
+  function ringPath(path, flat) {
+    for (var i = 0; i < flat.length; i += 2) {
+      var x = flat[i] * COS0, y = -flat[i + 1];
+      if (i === 0) path.moveTo(x, y); else path.lineTo(x, y);
+    }
+    path.closePath();
+  }
+  function linePath(path, flat) {
+    for (var i = 0; i < flat.length; i += 2) {
+      var x = flat[i] * COS0, y = -flat[i + 1];
+      if (i === 0) path.moveTo(x, y); else path.lineTo(x, y);
+    }
+  }
+  function buildPaths() {
+    var bands = BATHY.bands.map(function (rings) {
+      var p = new Path2D();
+      rings.forEach(function (r) { ringPath(p, r); });
+      return p;
+    });
+    var cpaths = {};
+    BATHY.contours.forEach(function (c) {
+      var lv = c[0];
+      if (!cpaths[lv]) cpaths[lv] = new Path2D();
+      linePath(cpaths[lv], c[1]);
+    });
+    var contours = Object.keys(cpaths).map(function (k) { return { lv: Number(k), path: cpaths[k] }; });
+    var land = new Path2D();
+    BATHY.land.forEach(function (r) { ringPath(land, r); });
+    basePaths = { bands: bands, contours: contours, land: land };
+  }
+
+  function depthAt(lat, lon) {
+    var g = BATHY.meta.grid;
+    var fx = (lon - g.lon0) / g.dlon, fy = (lat - g.lat0) / g.dlat;
+    if (fx < -0.5 || fy < -0.5 || fx > g.nlon - 0.5 || fy > g.nlat - 0.5) return null;
+    var j = Math.floor(fx), i = Math.floor(fy);
+    var tx = fx - j, ty = fy - i;
+    function cell(ii, jj) {
+      ii = clamp(ii, 0, g.nlat - 1); jj = clamp(jj, 0, g.nlon - 1);
+      return BATHY.depthGrid[ii * g.nlon + jj];
+    }
+    var a = cell(i, j), b = cell(i, j + 1), c = cell(i + 1, j), d = cell(i + 1, j + 1);
+    return (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty;
+  }
+  function depthText(lat, lon) {
+    var d = depthAt(lat, lon);
+    if (d == null) return '격자 범위 밖';
+    if (d <= 0.6) return '0m 이하(육지·간출 추정)';
+    return '약 ' + Math.round(d) + 'm';
+  }
+
+  /* ============================================================
+     그리기
+     ============================================================ */
+  function worldTransform() {
+    var k = kNow();
+    ctx.setTransform(dpr * k, 0, 0, dpr * k,
+      dpr * (W / 2 - S.view.lon * COS0 * k), dpr * (H / 2 + S.view.lat * k));
+  }
+  function pxTransform() { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+
+  function haloText(txt, x, y, color, halo, font, align, baseline, haloW) {
+    ctx.font = font;
+    ctx.textAlign = align || 'left';
+    ctx.textBaseline = baseline || 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = haloW || 3.2;
+    ctx.strokeStyle = halo;
+    ctx.strokeText(txt, x, y);
+    ctx.fillStyle = color;
+    ctx.fillText(txt, x, y);
+  }
+
+  function gridStepMin(k) {
+    /* 화면에서 간격이 70px 이상 되는 가장 촘촘한 분 단위 눈금 */
+    var mins = [0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60];
+    for (var i = 0; i < mins.length; i++) {
+      if ((mins[i] / 60) * k >= 70) return mins[i];
+    }
+    return 60;
+  }
+
+  function fmt3deg(v) { var r = Math.round(v) % 360; if (r < 0) r += 360; return String(r + 1000).slice(1) + '°'; }
+  function fmtNM(nm) { return (nm < 10 ? nm.toFixed(2) : nm.toFixed(1)) + ' NM'; }
+
+  function navInfo() {
+    if (!S.nav) return null;
+    var live = gpsLive();
+    var from = live ? { lat: S.gps.lat, lon: S.gps.lon } : { lat: S.view.lat, lon: S.view.lon };
+    var d = C.distanceMeters(from.lat, from.lon, S.nav.lat, S.nav.lon);
+    var nm = d / 1852, km = d / 1000;
+    var brg = C.bearingDeg(from.lat, from.lon, S.nav.lat, S.nav.lon);
+    var eta = null, etaMin = null;
+    var sog = S.gps.sog;
+    if (live && sog != null && sog > 0.5) { etaMin = nm / sog * 60; eta = C.formatDuration(etaMin); }
+    return { from: from, live: live, nm: nm, km: km, brg: brg, eta: eta, etaMin: etaMin };
+  }
+
+  function draw() {
+    if (!W || !H) return;
+    var P = pal(), k = kNow(), z = S.view.zoom;
+    pxTransform();
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = P.seaDeep;
+    ctx.fillRect(0, 0, W, H);
+    hits = [];
+
+    /* ---- 수심대 ---- */
+    if (S.layers.bathy && basePaths) {
+      var colors = BAND_COLORS[S.theme];
+      worldTransform();
+      for (var bi = 0; bi < basePaths.bands.length; bi++) {
+        var bp = basePaths.bands[bi];
+        if (!bp) continue;
+        ctx.fillStyle = colors[Math.min(bi, colors.length - 1)];
+        ctx.fill(bp, 'evenodd');
+      }
+    }
+
+    /* ---- 육지 ---- */
+    if (basePaths) {
+      worldTransform();
+      ctx.fillStyle = P.land;
+      ctx.fill(basePaths.land, 'evenodd');
+      ctx.strokeStyle = P.landLine;
+      ctx.lineWidth = 1.1 / k;
+      ctx.lineJoin = 'round';
+      ctx.stroke(basePaths.land);
+    }
+
+    /* ---- 등심선 ---- */
+    if (S.layers.bathy && basePaths) {
+      worldTransform();
+      for (var ci = 0; ci < basePaths.contours.length; ci++) {
+        var c = basePaths.contours[ci];
+        var major = (c.lv === 10 || c.lv === 20 || c.lv === 30 || c.lv === 50);
+        ctx.strokeStyle = major ? P.contourMajor : P.contour;
+        ctx.lineWidth = (major ? 1.15 : 0.8) / k;
+        ctx.stroke(c.path);
+      }
+      pxTransform();
+      /* 등심선 라벨 */
+      var boxes = [];
+      ctx.font = '700 10px ' + '"Pretendard", system-ui, sans-serif';
+      for (var li = 0; li < BATHY.labels.length; li++) {
+        var lb = BATHY.labels[li];
+        var lp = project(lb[1], lb[0]);
+        if (lp[0] < 20 || lp[0] > W - 20 || lp[1] < 26 || lp[1] > H - 20) continue;
+        var txt = lb[2] + 'm';
+        var tw = ctx.measureText(txt).width;
+        var bx = lp[0] - tw / 2 - 3, by = lp[1] - 7, bw = tw + 6, bh = 14;
+        if (bx < 0 || bx + bw > W || by < 0 || by + bh > H) continue;
+        var clash = false;
+        for (var q = 0; q < boxes.length; q++) {
+          var o = boxes[q];
+          if (bx < o[2] && bx + bw > o[0] && by < o[3] && by + bh > o[1]) { clash = true; break; }
+        }
+        if (clash) continue;
+        boxes.push([bx, by, bx + bw, by + bh]);
+        haloText(txt, lp[0], lp[1], P.label, P.labelHalo, ctx.font, 'center', 'middle', 3);
+      }
+    }
+
+    /* ---- 위경도 격자 ---- */
+    if (S.layers.grid) {
+      pxTransform();
+      var tl = unproject(0, 0), br = unproject(W, H);
+      var latTop = tl[0], latBot = br[0], lonLeft = tl[1], lonRight = br[1];
+      var stepMin = gridStepMin(k), step = stepMin / 60;
+      ctx.strokeStyle = P.grid;
+      ctx.lineWidth = 1;
+      var i, v, gx, gy, lab;
+      ctx.font = '700 10.5px ' + '"Pretendard", system-ui, sans-serif';
+      for (i = Math.ceil(lonLeft / step - 1e-9); ; i++) {
+        v = i * step; if (v > lonRight + 1e-9) break;
+        gx = Math.round(project(S.view.lat, v)[0]) + 0.5;
+        ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
+        if (gx > 52 && gx < W - 40) {
+          lab = C.fmtDMMGrid(v, 'E', 'W', stepMin);
+          haloText(lab, gx, 14, P.gridText, P.gridHalo, ctx.font, 'center', 'middle', 3.2);
+        }
+      }
+      for (i = Math.ceil(latBot / step - 1e-9); ; i++) {
+        v = i * step; if (v > latTop + 1e-9) break;
+        gy = Math.round(project(v, S.view.lon)[1]) + 0.5;
+        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+        if (gy > 30 && gy < H - 16) {
+          lab = C.fmtDMMGrid(v, 'N', 'S', stepMin);
+          haloText(lab, 6, gy, P.gridText, P.gridHalo, ctx.font, 'left', 'middle', 3.2);
+        }
+      }
+    }
+
+    /* ---- 지명 ---- */
+    pxTransform();
+    var pboxes = [];
+    for (var pi = 0; pi < places.length; pi++) {
+      var pl = places[pi];
+      var pp = project(pl.lat, pl.lon);
+      if (pp[0] < -30 || pp[0] > W + 30 || pp[1] < -30 || pp[1] > H + 30) continue;
+      ctx.beginPath(); ctx.arc(pp[0], pp[1], 3.2, 0, Math.PI * 2);
+      ctx.fillStyle = P.labelHalo; ctx.fill();
+      ctx.lineWidth = 1.4; ctx.strokeStyle = P.place; ctx.stroke();
+      var font = '700 11.5px ' + '"Pretendard", system-ui, sans-serif';
+      ctx.font = font;
+      var tw2 = ctx.measureText(pl.name).width;
+      var tx = pp[0] + 7, al = 'left';
+      if (tx + tw2 > W - 6) { tx = pp[0] - 7; al = 'right'; }
+      var pb = [Math.min(pp[0], tx) - 2, pp[1] - 9, Math.max(pp[0], tx) + tw2 + 2, pp[1] + 9];
+      var clash2 = false;
+      for (var q2 = 0; q2 < pboxes.length; q2++) {
+        var o2 = pboxes[q2];
+        if (pb[0] < o2[2] && pb[2] > o2[0] && pb[1] < o2[3] && pb[3] > o2[1]) { clash2 = true; break; }
+      }
+      if (clash2) continue;
+      pboxes.push(pb);
+      haloText(pl.name, tx, pp[1], P.place, P.placeHalo, font, al, 'middle', 3.4);
+    }
+
+    /* ---- 인공어초 ---- */
+    if (S.layers.reef) {
+      var rr = z < 1.6 ? 2.7 : (z < 4 ? 3.3 : 4);
+      for (var ri = 0; ri < reefs.length; ri++) {
+        var rf = reefs[ri];
+        var rp = project(rf.lat, rf.lon);
+        if (rp[0] < -8 || rp[0] > W + 8 || rp[1] < -8 || rp[1] > H + 8) continue;
+        ctx.beginPath(); ctx.arc(rp[0], rp[1], rr, 0, Math.PI * 2);
+        ctx.fillStyle = P.reef; ctx.fill();
+        ctx.lineWidth = 0.9; ctx.strokeStyle = P.reefLine; ctx.stroke();
+        hits.push({ kind: 'reef', ref: rf, x: rp[0], y: rp[1], r: rr + 3 });
+      }
+    }
+
+    /* ---- 침선 ---- */
+    if (S.layers.wreck) {
+      for (var wi = 0; wi < wrecks.length; wi++) {
+        var wk = wrecks[wi];
+        var wp = project(wk.lat, wk.lon);
+        if (wp[0] < -10 || wp[0] > W + 10 || wp[1] < -10 || wp[1] > H + 10) continue;
+        var s = 6.4;
+        if (wk.unclear) {
+          ctx.beginPath(); ctx.rect(wp[0] - 4.6, wp[1] - 4.6, 9.2, 9.2);
+          ctx.lineWidth = 1.9; ctx.strokeStyle = P.wreck; ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.moveTo(wp[0], wp[1] - s); ctx.lineTo(wp[0] + s, wp[1] + s * 0.82); ctx.lineTo(wp[0] - s, wp[1] + s * 0.82);
+          ctx.closePath();
+          ctx.fillStyle = P.wreck; ctx.fill();
+          ctx.lineWidth = 1; ctx.strokeStyle = P.wreckLine; ctx.stroke();
+        }
+        hits.push({ kind: 'wreck', ref: wk, x: wp[0], y: wp[1], r: 9 });
+      }
+    }
+
+    /* ---- 항적 ---- */
+    if (S.layers.track && S.track.length > 1) {
+      ctx.save();
+      ctx.beginPath();
+      for (var ti = 0; ti < S.track.length; ti++) {
+        var tp = project(S.track[ti][0], S.track[ti][1]);
+        if (ti === 0) ctx.moveTo(tp[0], tp[1]); else ctx.lineTo(tp[0], tp[1]);
+      }
+      ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      ctx.strokeStyle = P.trackHalo; ctx.lineWidth = 4.6; ctx.stroke();
+      ctx.strokeStyle = P.track; ctx.lineWidth = 1.9; ctx.stroke();
+      ctx.restore();
+    }
+
+    /* ---- 항법 기준선 ---- */
+    var nav = navInfo();
+    if (nav && S.nav) {
+      var a = project(nav.from.lat, nav.from.lon), b = project(S.nav.lat, S.nav.lon);
+      ctx.save();
+      ctx.setLineDash([8, 6]);
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]);
+      ctx.strokeStyle = P.navHalo; ctx.lineWidth = 4.4; ctx.stroke();
+      ctx.strokeStyle = P.nav; ctx.lineWidth = 2; ctx.stroke();
+      ctx.restore();
+      /* 목표 표식 */
+      ctx.beginPath(); ctx.arc(b[0], b[1], 13, 0, Math.PI * 2);
+      ctx.strokeStyle = P.nav; ctx.lineWidth = 2.4; ctx.stroke();
+      var mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+      var mtxt = fmtNM(nav.nm) + ' · ' + fmt3deg(nav.brg) + (nav.eta ? ' · ' + nav.eta : '');
+      ctx.font = '800 11.5px ' + '"Pretendard", system-ui, sans-serif';
+      var mw = ctx.measureText(mtxt).width + 14;
+      var mrx = clamp(mx - mw / 2, 6, Math.max(6, W - mw - 6)), mry = clamp(my - 24, 26, H - 14);
+      ctx.fillStyle = P.navHalo; ctx.strokeStyle = P.nav; ctx.lineWidth = 1.4;
+      roundRect(mrx, mry - 11, mw, 22, 11); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = P.nav; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(mtxt, mrx + mw / 2, mry + 0.5);
+    }
+
+    /* ---- 내 포인트 ---- */
+    if (S.layers.custom) {
+      for (var yi = 0; yi < S.waypoints.length; yi++) {
+        var yw = S.waypoints[yi];
+        var yp = project(yw.lat, yw.lon);
+        if (yp[0] < -14 || yp[0] > W + 14 || yp[1] < -14 || yp[1] > H + 14) continue;
+        ctx.beginPath();
+        ctx.moveTo(yp[0], yp[1] - 9); ctx.lineTo(yp[0] + 9, yp[1]); ctx.lineTo(yp[0], yp[1] + 9); ctx.lineTo(yp[0] - 9, yp[1]);
+        ctx.closePath();
+        ctx.fillStyle = P.wpFill; ctx.fill();
+        ctx.lineWidth = 2.4; ctx.strokeStyle = P.wp; ctx.stroke();
+        hits.push({ kind: 'wp', ref: yw, x: yp[0], y: yp[1], r: 11 });
+        if (z >= 1.5 || (S.selected && S.selected.kind === 'wp' && S.selected.ref === yw)) {
+          haloText(yw.name || '포인트', yp[0], yp[1] - 15, P.label, P.labelHalo,
+            '700 11px "Pretendard", system-ui, sans-serif', 'center', 'middle', 3);
+        }
+      }
+    }
+
+    /* ---- 어획 마크 ---- */
+    if (S.layers.catch) {
+      for (var ki = 0; ki < S.catches.length; ki++) {
+        var cm = S.catches[ki];
+        if (!S.spFilter[cm.sp]) continue;
+        var cp = project(cm.lat, cm.lon);
+        if (cp[0] < -18 || cp[0] > W + 18 || cp[1] < -18 || cp[1] > H + 18) continue;
+        drawCatchMark(cp[0], cp[1], cm, 11, false);
+        hits.push({ kind: 'catch', ref: cm, x: cp[0], y: cp[1], r: 14 });
+      }
+    }
+
+    /* ---- 내 배 (GPS) ---- */
+    if (S.gps.lat != null) {
+      var vp = project(S.gps.lat, S.gps.lon);
+      var sog = S.gps.sog;
+      var moving = S.gps.cog != null && (sog == null || sog >= 0.5);
+      if (S.gps.acc != null) {
+        var accR = Math.max(6, S.gps.acc * k / M_PER_DEG);
+        ctx.beginPath(); ctx.arc(vp[0], vp[1], accR, 0, Math.PI * 2);
+        ctx.fillStyle = hexA(P.acc, 0.10); ctx.fill();
+        ctx.save(); ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = hexA(P.acc, 0.55); ctx.lineWidth = 1.4; ctx.stroke();
+        ctx.restore();
+      }
+      ctx.save();
+      ctx.translate(vp[0], vp[1]);
+      if (moving) ctx.rotate(S.gps.cog * Math.PI / 180);
+      if (moving) {
+        ctx.beginPath();
+        ctx.moveTo(0, -17); ctx.lineTo(11, 12); ctx.lineTo(0, 6.5); ctx.lineTo(-11, 12);
+        ctx.closePath();
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = 5; ctx.strokeStyle = P.vesselLine; ctx.stroke();
+        ctx.fillStyle = P.vessel; ctx.fill();
+        ctx.beginPath(); ctx.moveTo(0, -17); ctx.lineTo(0, -31);
+        ctx.lineWidth = 3.2; ctx.strokeStyle = P.vesselLine; ctx.stroke();
+        ctx.lineWidth = 1.7; ctx.strokeStyle = P.vessel; ctx.stroke();
+      } else {
+        ctx.beginPath(); ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
+        ctx.lineWidth = 4.6; ctx.strokeStyle = P.vesselLine; ctx.stroke();
+        ctx.fillStyle = P.vessel; ctx.fill();
+        ctx.beginPath(); ctx.arc(0, 0, 2.6, 0, Math.PI * 2); ctx.fillStyle = P.vesselLine; ctx.fill();
+      }
+      ctx.restore();
+      if (!S.gps.active) {
+        haloText('마지막 위치', vp[0], vp[1] + 24, P.label, P.labelHalo,
+          '700 10.5px "Pretendard", system-ui, sans-serif', 'center', 'middle', 3);
+      }
+    }
+
+    /* ---- 선택 표시 ---- */
+    if (S.selected && S.selected.kind !== 'probe') {
+      var sx = null, sy = null;
+      var r0 = S.selected.ref;
+      if (r0 && r0.lat != null) { var sp2 = project(r0.lat, r0.lon); sx = sp2[0]; sy = sp2[1]; }
+      if (sx != null) {
+        ctx.beginPath(); ctx.arc(sx, sy, S.selected.kind === 'catch' ? 17 : 15, 0, Math.PI * 2);
+        ctx.lineWidth = 2.6; ctx.strokeStyle = P.sel; ctx.stroke();
+      }
+    }
+    if (S.selected && S.selected.kind === 'probe') {
+      var pr2 = project(S.selected.lat, S.selected.lon);
+      ctx.beginPath(); ctx.moveTo(pr2[0] - 10, pr2[1]); ctx.lineTo(pr2[0] + 10, pr2[1]);
+      ctx.moveTo(pr2[0], pr2[1] - 10); ctx.lineTo(pr2[0], pr2[1] + 10);
+      ctx.lineWidth = 3.4; ctx.strokeStyle = P.scaleHalo; ctx.stroke();
+      ctx.lineWidth = 1.8; ctx.strokeStyle = P.sel; ctx.stroke();
+    }
+
+    /* ---- 축척 막대 ---- */
+    drawScaleBar(k, P);
+
+    /* ---- 출처 표시 ---- */
+    ctx.font = '600 10px ' + '"Pretendard", system-ui, sans-serif';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+    ctx.fillStyle = P.attrib;
+    ctx.fillText('보조 참고용 · 수심 ETOPO 2022 15″(≈450m) · 해안선 © OpenStreetMap', 10, H - 6);
+  }
+
+  function roundRect(x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+  function hexA(hex, a) {
+    if (!hex || hex.charAt(0) !== '#') return hex;
+    var h = hex.slice(1);
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var n = parseInt(h, 16);
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+  }
+
+  function drawCatchMark(x, y, cm, r, big) {
+    var P = pal();
+    var col = C.spColor(cm.sp, S.theme);
+    var sp = C.spById(cm.sp);
+    var sel = S.selected && S.selected.kind === 'catch' && S.selected.ref === cm;
+    ctx.beginPath(); ctx.arc(x, y, r + 2.4, 0, Math.PI * 2);
+    ctx.fillStyle = P.catchText === '#ffffff' ? 'rgba(255,255,255,.92)' : 'rgba(0,0,0,.6)';
+    ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = col; ctx.fill();
+    ctx.lineWidth = sel ? 2.2 : 1.2;
+    ctx.strokeStyle = sel ? P.sel : (P.catchText === '#ffffff' ? 'rgba(0,0,0,.35)' : 'rgba(255,255,255,.35)');
+    ctx.stroke();
+    ctx.fillStyle = P.catchText;
+    ctx.font = '800 ' + (big ? 14 : 11.5) + 'px "Pretendard", system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(sp ? sp.short : '?', x, y + 0.5);
+    var qty = C.normQty(cm.qty);
+    if (qty > 1) {
+      var bt = '×' + qty;
+      ctx.font = '800 10px "Pretendard", system-ui, sans-serif';
+      var bw = ctx.measureText(bt).width + 8;
+      ctx.fillStyle = P.catchText === '#ffffff' ? '#0c1218' : '#f3f7fa';
+      roundRect(x + r - 4, y - r - 7, bw, 15, 7.5); ctx.fill();
+      ctx.fillStyle = P.catchText === '#ffffff' ? '#ffffff' : '#0c1218';
+      ctx.fillText(bt, x + r - 4 + bw / 2, y - r + 1);
+    }
+  }
+
+  function drawScaleBar(k, P) {
+    var choices = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50];
+    var nm = 0.1;
+    for (var i = 0; i < choices.length; i++) {
+      var px = choices[i] * 1852 / M_PER_DEG * k;
+      if (px <= 150) nm = choices[i];
+    }
+    var len = nm * 1852 / M_PER_DEG * k;
+    var x1 = W - 14, x0 = x1 - len, y = H - 14;
+    ctx.save();
+    ctx.lineCap = 'butt';
+    ctx.strokeStyle = P.scaleHalo; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x0, y - 6); ctx.lineTo(x0, y + 6); ctx.moveTo(x1, y - 6); ctx.lineTo(x1, y + 6); ctx.stroke();
+    ctx.strokeStyle = P.scale; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x0, y - 6); ctx.lineTo(x0, y + 6); ctx.moveTo(x1, y - 6); ctx.lineTo(x1, y + 6); ctx.stroke();
+    ctx.restore();
+    var txt = nm + ' NM (' + (nm * 1.852).toFixed(nm < 1 ? 2 : 1) + ' km)';
+    haloText(txt, x1, y - 12, P.scale, P.scaleHalo, '700 10.5px "Pretendard", system-ui, sans-serif', 'right', 'bottom', 3);
+  }
+
+  /* ============================================================
+     선택 · 정보 카드
+     ============================================================ */
+  function select(kind, ref) {
+    if (kind === 'probe') S.selected = { kind: 'probe', lat: ref.lat, lon: ref.lon };
+    else S.selected = { kind: kind, ref: ref };
+    S.hint = false;
+    renderSelcard();
+    draw();
+  }
+  function clearSelection() {
+    S.selected = null;
+    renderSelcard();
+    draw();
+  }
+
+  function selectedBlock() {
+    var P = pal();
+    var sel = S.selected;
+    if (!sel) return '';
+    if (sel.kind === 'reef') {
+      var r = sel.ref;
+      return '<h3>' + esc(r.name) + ' <span class="tag">인공어초</span>' + (r.est ? '<span class="tag">추정좌표</span>' : '') + '</h3>' +
+        '<div class="selrow"><span class="k">좌표</span><span class="v">' + C.fmtDMM(r.lat, r.lon) + '</span></div>' +
+        '<div class="selrow"><span class="k">시설</span><span class="v">' + esc(r.year) + '년 · ' + esc(r.type) + ' · ' + esc(r.qty) + '개 · ' + esc(r.areaHa) + 'ha</span></div>' +
+        '<div class="selrow"><span class="k">수심(ETOPO)</span><span class="v">' + depthText(r.lat, r.lon) + '</span></div>' +
+        (r.note ? '<p class="hint">' + esc(r.note) + '</p>' : '') +
+        '<div class="selacts"><button type="button" class="btn primary" data-act="sel-nav">항법 설정</button>' +
+        '<button type="button" class="btn" data-act="sel-close">닫기</button></div>';
+    }
+    if (sel.kind === 'wreck') {
+      var w = sel.ref;
+      return '<h3>' + esc(w.name) + ' <span class="tag">침선</span>' + (w.unclear ? '<span class="tag warn">위치 불명확</span>' : '') + '</h3>' +
+        '<div class="selrow"><span class="k">좌표</span><span class="v">' + C.fmtDMM(w.lat, w.lon) + '</span></div>' +
+        '<div class="selrow"><span class="k">침몰</span><span class="v">' + esc(w.date || w.year || '–') + '</span></div>' +
+        '<div class="selrow"><span class="k">선종·톤수</span><span class="v">' + esc(w.type || '–') + (w.tonnage ? ' · ' + esc(w.tonnage) + '톤' : '') + '</span></div>' +
+        '<div class="selrow"><span class="k">수심(원자료)</span><span class="v">' + esc(w.depth || '미상') + (w.depth && w.depth !== '미상' ? 'm' : '') + '</span></div>' +
+        '<div class="selrow"><span class="k">위해도</span><span class="v">' + esc(w.hazard == null ? '–' : w.hazard) + '</span></div>' +
+        '<div class="selrow"><span class="k">수심(ETOPO)</span><span class="v">' + depthText(w.lat, w.lon) + '</span></div>' +
+        (w.unclear ? '<p class="hint">원자료 위해도평가가 “위치 불명확”인 침선입니다. 좌표를 참고만 하세요.</p>' : '') +
+        '<div class="selacts"><button type="button" class="btn primary" data-act="sel-nav">항법 설정</button>' +
+        '<button type="button" class="btn" data-act="sel-close">닫기</button></div>';
+    }
+    if (sel.kind === 'catch') {
+      var c = sel.ref;
+      var sp = C.spById(c.sp);
+      return '<h3><span class="dot" style="background:' + C.spColor(c.sp, S.theme) + '"></span>' +
+        esc(sp ? sp.name : c.sp) + ' ×' + C.normQty(c.qty) + ' <span class="tag">어획 마크</span></h3>' +
+        '<div class="selrow"><span class="k">기록 시각</span><span class="v">' + C.fmtDateTime(c.ts) + '</span></div>' +
+        '<div class="selrow"><span class="k">좌표</span><span class="v">' + C.fmtDMM(c.lat, c.lon) + '</span></div>' +
+        (c.memo ? '<div class="selrow"><span class="k">메모</span><span class="v">' + esc(c.memo) + '</span></div>' : '') +
+        '<div class="selrow"><span class="k">수심(ETOPO)</span><span class="v">' + depthText(c.lat, c.lon) + '</span></div>' +
+        '<div class="selacts"><button type="button" class="btn primary" data-act="sel-nav">항법 설정</button>' +
+        '<button type="button" class="btn" data-act="sel-edit">편집</button>' +
+        '<button type="button" class="btn danger" data-act="sel-delete">삭제</button>' +
+        '<button type="button" class="btn" data-act="sel-close">닫기</button></div>';
+    }
+    if (sel.kind === 'wp') {
+      var wp = sel.ref;
+      return '<h3>' + esc(wp.name || '포인트') + ' <span class="tag">내 포인트</span></h3>' +
+        '<div class="selrow"><span class="k">좌표</span><span class="v">' + C.fmtDMM(wp.lat, wp.lon) + '</span></div>' +
+        (wp.memo ? '<div class="selrow"><span class="k">메모</span><span class="v">' + esc(wp.memo) + '</span></div>' : '') +
+        '<div class="selrow"><span class="k">등록</span><span class="v">' + C.fmtDateTime(wp.ts) + '</span></div>' +
+        '<div class="selrow"><span class="k">수심(ETOPO)</span><span class="v">' + depthText(wp.lat, wp.lon) + '</span></div>' +
+        '<div class="selacts"><button type="button" class="btn primary" data-act="sel-nav">항법 설정</button>' +
+        '<button type="button" class="btn" data-act="sel-edit">편집</button>' +
+        '<button type="button" class="btn danger" data-act="sel-delete">삭제</button>' +
+        '<button type="button" class="btn" data-act="sel-close">닫기</button></div>';
+    }
+    if (sel.kind === 'probe') {
+      var d = depthAt(sel.lat, sel.lon);
+      return '<h3>지점 정보</h3>' +
+        '<div class="selrow"><span class="k">좌표</span><span class="v">' + C.fmtDMM(sel.lat, sel.lon) + '</span></div>' +
+        '<div class="selrow"><span class="k">수심(ETOPO)</span><span class="v">' + (d == null ? '범위 밖' : (d <= 0.6 ? '0m 이하(육지·간출 추정)' : '약 ' + Math.round(d) + 'm')) + '</span></div>' +
+        '<p class="hint">수심은 15″(약 450m) 격자 보간값이며 조위 보정이 없습니다. 보조 참고용입니다.</p>' +
+        '<div class="selacts"><button type="button" class="btn primary" data-act="sel-save-probe">포인트로 저장</button>' +
+        '<button type="button" class="btn" data-act="sel-close">닫기</button></div>';
+    }
+    return '';
+  }
+
+  function renderSelcard() {
+    var html = '';
+    if (S.nav) {
+      var nv = navInfo();
+      html += '<div class="navstrip"><span class="nt">항법 → ' + esc(S.nav.name || '목표') + '</span>' +
+        '<span class="nd">' + fmtNM(nv.nm) + ' (' + nv.km.toFixed(nv.km < 10 ? 2 : 1) + 'km) · ' + fmt3deg(nv.brg) +
+        (nv.live ? (nv.eta ? ' · ETA ' + nv.eta : ' · ETA –(속력 없음)') : ' · GPS 꺼짐(지도 중심 기준)') + '</span>' +
+        '<button type="button" data-act="nav-clear">해제</button></div>';
+    }
+    html += selectedBlock();
+    if (!html && S.hint) {
+      html = '<h3>보조 플로터 사용 안내</h3>' +
+        '<p class="hint">어초 661곳 · 침선 89척 · 수심 등심선을 표시했습니다. 아래 <b>GPS 시작</b>을 누르면 이 배의 위치가 차트에 실시간으로 표시되고, <b>어획 마크</b>로 잡은 고기를 한 번에 기록할 수 있습니다.</p>' +
+        '<div class="selacts"><button type="button" class="btn" data-act="hint-close">알겠습니다</button></div>';
+    }
+    if (!html) { selcard.hidden = true; selcard.innerHTML = ''; return; }
+    selcard.innerHTML = html;
+    selcard.hidden = false;
+  }
+
+  /* ============================================================
+     토스트
+     ============================================================ */
+  var toastTimer = null;
+  function toast(msg, ms) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, ms || 2400);
+  }
+
+  /* ============================================================
+     레이어 · 테마 · 환경설정
+     ============================================================ */
+  var LAYER_DEFS = [
+    { id: 'bathy', label: '수심·등심선' },
+    { id: 'reef', label: '어초 661' },
+    { id: 'wreck', label: '침선 89' },
+    { id: 'custom', label: '내 포인트' },
+    { id: 'catch', label: '어획 마크' },
+    { id: 'track', label: '항적' },
+    { id: 'grid', label: '격자' }
+  ];
+  function renderLayerBar() {
+    var html = '';
+    LAYER_DEFS.forEach(function (l) {
+      html += '<button type="button" class="lchip" data-act="toggle-layer" data-layer="' + l.id + '" aria-pressed="' + (S.layers[l.id] ? 'true' : 'false') + '">' + l.label + '</button>';
+    });
+    layerBar.innerHTML = html;
+  }
+  function applyTheme() {
+    document.documentElement.setAttribute('data-theme', S.theme);
+    btnTheme.textContent = S.theme === 'night' ? '☀ 주간' : '🌙 야간';
+  }
+
+  /* ============================================================
+     GPS
+     ============================================================ */
+  function fmtSog(v) { return v == null ? '–' : v.toFixed(1); }
+  function gpsLive() { return S.gps.active && S.gps.lat != null; }
+
+  function updateLive() {
+    var g = S.gps;
+    lvPos.textContent = g.lat != null ? C.fmtDMM(g.lat, g.lon) : (g.active ? '위치 확인 중…' : '—');
+    lvSog.textContent = fmtSog(g.sog);
+    lvCog.textContent = g.cog != null ? fmt3deg(g.cog) : '–';
+    lvAcc.textContent = g.acc != null ? String(Math.round(g.acc)) : '–';
+    gpsState.textContent = g.active ? (g.lat != null ? '· GPS 수신 중' : '· 수신 대기…') : (g.lat != null ? '· 꺼짐(마지막 위치)' : '· GPS 꺼짐');
+    btnGps.classList.toggle('on', g.active);
+    btnGps.setAttribute('aria-pressed', g.active ? 'true' : 'false');
+    btnGps.querySelector('.bt-lbl').textContent = g.active ? 'GPS 중지' : 'GPS 시작';
+    updateFollowUi();
+  }
+  function updateFollowUi() {
+    btnFollow.setAttribute('aria-pressed', S.follow ? 'true' : 'false');
+    btnFollow.querySelector('.bt-lbl').textContent = S.follow ? '따라가기 켬' : '따라가기';
+  }
+
+  function setFollow(on, quiet) {
+    if (on && (S.gps.lat == null || !S.gps.active)) {
+      if (!quiet) toast('GPS를 먼저 시작하세요');
+      return;
+    }
+    S.follow = !!on;
+    updateFollowUi();
+    if (S.follow) {
+      S.view.lat = S.gps.lat; S.view.lon = S.gps.lon;
+      clampView(); draw();
+    }
+  }
+
+  function startGps() {
+    if (!navigator.geolocation) { toast('이 기기에서 위치 기능을 사용할 수 없습니다'); return; }
+    if (S.gps.watchId != null) {
+      try { navigator.geolocation.clearWatch(S.gps.watchId); } catch (e) {}
+      S.gps.watchId = null;
+    }
+    S.gps.active = true;
+    S.gps.err = null;
+    S.gps.fallbackUsed = false;
+    S.hint = false;
+    updateLive(); renderSelcard();
+    // 1) 실내/초기 빠른 수신용 저전력(네트워크·최근 위치) 1회 조회
+    try {
+      navigator.geolocation.getCurrentPosition(function (p) {
+        if (S.gps.active && !S.gps.lastFix) onPos(p);
+      }, function () {}, { enableHighAccuracy: false, maximumAge: 30000, timeout: 8000 });
+    } catch (e) {}
+    // 2) 바다·야외용 고정밀 GPS 지속 수신
+    try {
+      S.gps.watchId = navigator.geolocation.watchPosition(onPos, onPosErr, {
+        enableHighAccuracy: true, maximumAge: 2000, timeout: 25000
+      });
+    } catch (e) {
+      S.gps.active = false; updateLive();
+      toast('GPS를 시작하지 못했습니다');
+      return;
+    }
+    S.follow = true;
+    updateFollowUi();
+    toast('GPS 수신을 시작했습니다. 위치 권한 창이 뜨면 허용해 주세요');
+  }
+  function stopGps() {
+    if (S.gps.watchId != null && navigator.geolocation) {
+      try { navigator.geolocation.clearWatch(S.gps.watchId); } catch (e) {}
+    }
+    S.gps.watchId = null; S.gps.active = false; S.follow = false;
+    S.gps.fallbackUsed = false;
+    S.gps.sog = null;
+    saveTrackNow(true);
+    updateLive(); renderSelcard(); draw();
+    toast('GPS를 중지했습니다');
+  }
+  function onPosErr(err) {
+    var code = err && typeof err.code === 'number' ? err.code : '?';
+    var raw = (err && err.message) ? String(err.message).slice(0, 60) : '';
+    var msg = '위치를 받을 수 없습니다 (코드 ' + code + ')';
+    if (code === 1) {
+      msg = '위치 권한이 거부되었습니다 (코드 1). 주소창의 사이트 설정에서 위치를 허용으로 바꾼 뒤 다시 눌러 주세요';
+      S.gps.active = false;
+      if (S.gps.watchId != null) { try { navigator.geolocation.clearWatch(S.gps.watchId); } catch (e) {} S.gps.watchId = null; }
+      S.follow = false;
+    } else if ((code === 2 || code === 3) && !S.gps.fallbackUsed && S.gps.active && navigator.geolocation) {
+      // 실내 GPS 타임아웃/신호 미수신 시 일반 위치(Wi-Fi·기지국)로 자동 전환
+      S.gps.fallbackUsed = true;
+      if (S.gps.watchId != null) { try { navigator.geolocation.clearWatch(S.gps.watchId); } catch (e) {} S.gps.watchId = null; }
+      msg = 'GPS 위성 신호가 약해 일반 위치(Wi-Fi·기지국)로 다시 잡는 중…';
+      try {
+        S.gps.watchId = navigator.geolocation.watchPosition(onPos, onPosErr, {
+          enableHighAccuracy: false, maximumAge: 15000, timeout: 20000
+        });
+      } catch (e) {}
+    } else if (code === 2) {
+      msg = '위치 신호를 잡지 못했습니다 (실내·전파 음영, 코드 2)';
+    } else if (code === 3) {
+      msg = 'GPS 응답 시간이 초과되었습니다 (코드 3)';
+    }
+    if (raw && code === 1) msg += ' [' + raw + ']';
+    S.gps.err = msg;
+    updateLive();
+    toast(msg, 3800);
+  }
+  function onPos(p) {
+    S.gps.err = null;
+    var c = p.coords, now = p.timestamp || Date.now();
+    var lat = c.latitude, lon = c.longitude;
+    var prev = S.gps.lastFix;
+    var sog = C.knotsFromMps(c.speed);
+    var cog = null;
+    if (c.heading != null && !isNaN(c.heading) && isFinite(c.heading)) cog = (c.heading + 360) % 360;
+    if (cog == null && prev && (now - prev.t) > 300) {
+      var d = C.distanceMeters(prev.lat, prev.lon, lat, lon);
+      var dt = (now - prev.t) / 1000;
+      if (d >= 2 && (d / dt) >= 0.4) cog = C.bearingDeg(prev.lat, prev.lon, lat, lon);
+    }
+    if (cog == null) cog = S.gps.cog;            // 정지 중에는 마지막 침로 유지
+    S.gps.lat = lat; S.gps.lon = lon;
+    S.gps.acc = (c.accuracy != null && isFinite(c.accuracy)) ? c.accuracy : null;
+    S.gps.sog = (sog != null && isFinite(sog)) ? Math.max(0, sog) : null;
+    S.gps.cog = cog;
+    S.gps.ts = now;
+    S.gps.lastFix = { lat: lat, lon: lon, t: now };
+    S.gps.active = true;
+
+    /* 항적 기록: 10m 이동 또는 4초 이상 + 3m 이동 */
+    var tr = S.track;
+    var last = tr.length ? tr[tr.length - 1] : null;
+    var push = false;
+    if (!last) push = true;
+    else {
+      var dd = C.distanceMeters(last[0], last[1], lat, lon);
+      var dts = now - (last[2] || 0);
+      if (dd >= 10 || (dd >= 3 && dts >= 4000) || dts >= 120000) {
+        if (dd >= 2 || dts >= 120000) push = true;
+      }
+    }
+    if (push) {
+      tr.push([Number(lat.toFixed(5)), Number(lon.toFixed(5)), now]);
+      if (tr.length > 5000) tr.splice(0, tr.length - 5000);
+      if (now - S.lastTrackSave > 8000) saveTrackNow(false);
+    }
+    if (S.follow) {
+      S.view.lat = lat; S.view.lon = lon;
+      clampView();
+    }
+    updateLive();
+    renderSelcard();
+    draw();
+  }
+  function saveTrackNow() {
+    if (!S.track.length) return;
+    C.saveTrack(store, S.track);
+    S.lastTrackSave = Date.now();
+  }
+
+  /* ============================================================
+     시트(패널)
+     ============================================================ */
+  function openSheet(kind, html) {
+    var prevTop = 0;
+    if (S.sheet === kind) {
+      var oldSc = sheetBody.querySelector('.sh-scroll');
+      if (oldSc) prevTop = oldSc.scrollTop || 0;
+    }
+    S.sheet = kind;
+    sheetBody.innerHTML = html;
+    sheetWrap.hidden = false;
+    sheetWrap.querySelector('.sheet').scrollTop = 0;
+    var sc = sheetBody.querySelector('.sh-scroll');
+    if (sc) sc.scrollTop = prevTop;
+  }
+  function closeSheet() {
+    sheetWrap.hidden = true;
+    sheetBody.innerHTML = '';
+    S.sheet = null;
+    S.pendingImport = null;
+  }
+  function sheetHeader(title, sub) {
+    return '<div class="sh-head"><div><h2>' + esc(title) + '</h2>' + (sub ? '<p>' + esc(sub) + '</p>' : '') + '</div>' +
+      '<button type="button" class="iconbtn" data-act="close-sheet" aria-label="닫기">✕</button></div>';
+  }
+
+  /* ---------------- 어획 마크 시트 ---------------- */
+  function openCatchSheet(editMark) {
+    if (editMark) {
+      S.sheetCtx = { mode: 'edit', mark: editMark, sp: editMark.sp, qty: C.normQty(editMark.qty),
+                     memo: editMark.memo || '', dt: new Date(editMark.ts) };
+    } else {
+      S.sheetCtx = { mode: 'new', sp: null, qty: 1, memo: '',
+                     src: gpsLive() ? 'gps' : 'center', dt: new Date() };
+      S.hint = false;
+    }
+    renderCatchSheet();
+  }
+  function catchSourcePos(ctx) {
+    if (ctx.mode === 'edit') return { lat: ctx.mark.lat, lon: ctx.mark.lon };
+    if (ctx.src === 'gps' && gpsLive()) return { lat: S.gps.lat, lon: S.gps.lon };
+    return { lat: S.view.lat, lon: S.view.lon };
+  }
+  function renderCatchSheet() {
+    var ctx = S.sheetCtx, isEdit = ctx.mode === 'edit';
+    if (!isEdit && ctx.src === 'gps' && !gpsLive()) ctx.src = 'center';
+    var editablePos = !isEdit && ctx.src === 'gps' && gpsLive();
+    if (!isEdit && editablePos) ctx.dt = new Date();
+    var pos = catchSourcePos(ctx);
+    var gpsReady = gpsLive();
+    var srcTxt = isEdit
+      ? '저장된 위치 · ' + C.fmtDMM(pos.lat, pos.lon)
+      : (ctx.src === 'gps' ? '현재 GPS 위치 · ' + C.fmtDMM(pos.lat, pos.lon)
+                           : '지도 중심 · ' + C.fmtDMM(pos.lat, pos.lon) + (gpsReady ? '' : ' (GPS 꺼짐)'));
+    var html = sheetHeader(isEdit ? '어획 마크 편집' : '어획 마크', isEdit ? '' : '어종을 누르면 바로 저장됩니다');
+
+    html += '<div class="sh-scroll">';
+    if (isEdit) {
+      html += '<div class="srcbox">' +
+        '<div class="srcline"><span class="lbl">위치</span><b>' + srcTxt + '</b></div>' +
+        '<div class="field"><span class="lbl">기록 시각</span><input type="datetime-local" id="catchDt" value="' + C.toLocalInputValue(ctx.dt) + '"></div>' +
+        '</div>';
+    } else {
+      html += '<div class="srcbox">' +
+        '<div class="srcline"><span class="lbl">찍을 위치</span><b>' + srcTxt + '</b></div>' +
+        '<div class="seg">' +
+        '<button type="button" data-act="src-gps" aria-pressed="' + (ctx.src === 'gps' ? 'true' : 'false') + '"' + (gpsReady ? '' : ' disabled') + '>현재 GPS 위치</button>' +
+        '<button type="button" data-act="src-center" aria-pressed="' + (ctx.src === 'center' ? 'true' : 'false') + '">지도 중심</button>' +
+        '</div>' +
+        '<div class="srcline"><span class="lbl">기록 시각</span><b>' + C.fmtDateTime(ctx.dt) + ' <span class="hint">(자동)</span></b></div>' +
+        '</div>';
+    }
+    html += '<div class="qtyline">' +
+      '<span class="lbl">수량</span>' +
+      '<button type="button" class="step" data-act="qty-dec" aria-label="수량 하나 줄이기">−</button>' +
+      '<span class="qtynum" id="qtyNum">' + ctx.qty + '</span>' +
+      '<button type="button" class="step" data-act="qty-inc" aria-label="수량 하나 늘리기">＋</button>' +
+      '<span class="unit">마리</span>' +
+      '<input class="memo" id="catchMemo" type="text" maxlength="80" placeholder="메모 (선택)" value="' + esc(ctx.memo) + '">' +
+      '</div>';
+
+    html += '<div class="spgrid">';
+    C.SPECIES.forEach(function (sp) {
+      var on = (ctx.mode === 'edit') && ctx.sp === sp.id;
+      html += '<button type="button" class="spbtn' + (on ? ' on' : '') + '" data-act="pick-sp" data-sp="' + sp.id + '">' +
+        '<span class="spmark" style="background:' + C.spColor(sp.id, S.theme) + '">' + sp.short + '</span>' +
+        '<span class="spname">' + sp.name + '</span></button>';
+    });
+    html += '</div>';
+
+    if (isEdit) {
+      html += '<div class="selacts">' +
+        '<button type="button" class="btn primary" data-act="catch-edit-save">저장</button>' +
+        '<button type="button" class="btn danger" data-act="catch-edit-delete">삭제</button>' +
+        '<button type="button" class="btn" data-act="close-sheet">취소</button></div>';
+    } else {
+      html += '<p class="hint">어종 버튼을 한 번 누르면 위 위치·시각·수량으로 즉시 기록됩니다. 지도에서 마크를 눌러 나중에 편집하거나 삭제할 수 있습니다.</p>';
+    }
+
+    var spOn = 0;
+    C.SPECIES.forEach(function (sp) { if (S.spFilter[sp.id]) spOn++; });
+    html += '<details class="fold"><summary>지도에 표시할 어종 (' + spOn + '/7)</summary><div class="chips">';
+    C.SPECIES.forEach(function (sp) {
+      html += '<button type="button" class="chip' + (S.spFilter[sp.id] ? ' on' : '') + '" data-act="toggle-spfilter" data-sp="' + sp.id + '" aria-pressed="' + (S.spFilter[sp.id] ? 'true' : 'false') + '">' +
+        '<span class="dot" style="background:' + C.spColor(sp.id, S.theme) + '"></span>' + sp.name + '</button>';
+    });
+    html += '</div></details>';
+    html += '</div>';
+    openSheet('catch', html);
+    var memoEl = $('catchMemo');
+    if (memoEl) memoEl.addEventListener('input', function () { S.sheetCtx.memo = memoEl.value; });
+    var dtEl = $('catchDt');
+    if (dtEl) dtEl.addEventListener('change', function () {
+      var d = C.fromLocalInputValue(dtEl.value);
+      if (d) S.sheetCtx.dt = d;
+    });
+  }
+  function saveNewCatch(spId) {
+    var ctx = S.sheetCtx;
+    var pos = catchSourcePos(ctx);
+    var mark = {
+      id: C.makeId('c'), sp: spId, qty: C.normQty(ctx.qty), memo: (ctx.memo || '').trim(),
+      lat: Number(pos.lat.toFixed(6)), lon: Number(pos.lon.toFixed(6)), ts: new Date().toISOString()
+    };
+    if (!C.saveCatch(store, mark)) { toast('저장 공간이 부족해 기록하지 못했습니다'); return; }
+    S.catches.push(mark);
+    S.catches.sort(function (a, b) { return new Date(a.ts) - new Date(b.ts); });
+    var sp = C.spById(spId);
+    closeSheet();
+    toast((sp ? sp.name : '어획') + ' ' + mark.qty + '마리 저장 · ' + C.fmtClock(new Date(mark.ts)) +
+      (ctx.src === 'center' ? ' · 지도 중심' : ' · GPS 위치'));
+    draw();
+  }
+
+  /* ---------------- 내 포인트 시트 ---------------- */
+  function openWpSheet(editWp) {
+    if (editWp) S.sheetCtx = { mode: 'edit', wp: editWp };
+    else S.sheetCtx = { mode: 'new', src: gpsLive() ? 'gps' : 'center' };
+    S.hint = false;
+    renderWpSheet();
+  }
+  function renderWpSheet() {
+    var ctx = S.sheetCtx, isEdit = ctx.mode === 'edit';
+    if (!isEdit && ctx.src === 'gps' && !gpsLive()) ctx.src = 'center';
+    var pos = isEdit ? { lat: ctx.wp.lat, lon: ctx.wp.lon }
+      : (ctx.src === 'gps' && gpsLive() ? { lat: S.gps.lat, lon: S.gps.lon } : { lat: S.view.lat, lon: S.view.lon });
+    var gpsReady = gpsLive();
+    var html = sheetHeader(isEdit ? '포인트 편집' : '포인트 찍기', isEdit ? '' : '현재 위치나 지도 중심에 내 포인트를 저장합니다');
+    html += '<div class="sh-scroll">';
+    if (isEdit) {
+      html += '<div class="srcbox"><div class="srcline"><span class="lbl">위치</span><b>' + C.fmtDMM(pos.lat, pos.lon) + '</b></div></div>';
+    } else {
+      html += '<div class="srcbox">' +
+        '<div class="srcline"><span class="lbl">찍을 위치</span><b>' +
+        (ctx.src === 'gps' ? '현재 GPS 위치 · ' : '지도 중심 · ') + C.fmtDMM(pos.lat, pos.lon) + (gpsReady ? '' : ' (GPS 꺼짐)') + '</b></div>' +
+        '<div class="seg">' +
+        '<button type="button" data-act="src-gps" aria-pressed="' + (ctx.src === 'gps' ? 'true' : 'false') + '"' + (gpsReady ? '' : ' disabled') + '>현재 GPS 위치</button>' +
+        '<button type="button" data-act="src-center" aria-pressed="' + (ctx.src === 'center' ? 'true' : 'false') + '">지도 중심</button>' +
+        '</div></div>';
+    }
+    var defName = isEdit ? (ctx.wp.name || '') : ('포인트 ' + (S.waypoints.length + 1));
+    var defMemo = isEdit ? (ctx.wp.memo || '') : '';
+    html += '<label class="field"><span class="lbl">이름</span><input id="wpName" type="text" maxlength="40" value="' + esc(defName) + '" placeholder="예: 조개바위 앞"></label>' +
+      '<label class="field"><span class="lbl">메모 (선택)</span><input id="wpMemo" type="text" maxlength="120" value="' + esc(defMemo) + '" placeholder="수심, 바닥, 조류 등"></label>';
+    if (isEdit) {
+      html += '<div class="selacts"><button type="button" class="btn primary" data-act="wp-save">저장</button>' +
+        '<button type="button" class="btn danger" data-act="wp-delete">삭제</button>' +
+        '<button type="button" class="btn" data-act="close-sheet">취소</button></div>';
+    } else {
+      html += '<button type="button" class="btn primary full" data-act="wp-save">포인트 저장</button>';
+    }
+    html += '</div>';
+    openSheet('wp', html);
+  }
+  function saveWpFromSheet() {
+    var ctx = S.sheetCtx;
+    var name = ($('wpName') && $('wpName').value || '').trim() || ('포인트 ' + (S.waypoints.length + 1));
+    var memo = ($('wpMemo') && $('wpMemo').value || '').trim();
+    if (ctx.mode === 'edit') {
+      ctx.wp.name = name; ctx.wp.memo = memo;
+      C.saveWaypoint(store, ctx.wp);
+      closeSheet(); toast('포인트를 수정했습니다'); renderSelcard(); draw();
+    } else {
+      var pos = (ctx.src === 'gps' && gpsLive()) ? { lat: S.gps.lat, lon: S.gps.lon } : { lat: S.view.lat, lon: S.view.lon };
+      var wp = { id: C.makeId('w'), name: name, memo: memo, lat: Number(pos.lat.toFixed(6)), lon: Number(pos.lon.toFixed(6)), ts: new Date().toISOString() };
+      if (!C.saveWaypoint(store, wp)) { toast('저장 공간이 부족해 저장하지 못했습니다'); return; }
+      S.waypoints.push(wp);
+      closeSheet();
+      select('wp', wp);
+      toast('포인트 저장 · ' + name);
+    }
+  }
+  function deleteSelected() {
+    var sel = S.selected;
+    if (!sel || sel.kind === 'probe') return;
+    if (sel.kind === 'catch') {
+      C.deleteCatch(store, sel.ref.id);
+      S.catches = S.catches.filter(function (c) { return c !== sel.ref; });
+      if (S.nav && Math.abs(S.nav.lat - sel.ref.lat) < 1e-6 && Math.abs(S.nav.lon - sel.ref.lon) < 1e-6) S.nav = null;
+      S.selected = null; renderSelcard(); draw();
+      toast('어획 마크를 삭제했습니다');
+    } else if (sel.kind === 'wp') {
+      C.deleteWaypoint(store, sel.ref.id);
+      S.waypoints = S.waypoints.filter(function (w) { return w !== sel.ref; });
+      S.selected = null; renderSelcard(); draw();
+      toast('포인트를 삭제했습니다');
+    }
+  }
+
+  /* ---------------- 항법 ---------------- */
+  function setNav(lat, lon, name) {
+    S.nav = { lat: lat, lon: lon, name: name || '목표' };
+    S.follow = false; updateFollowUi();
+    var p = project(lat, lon);
+    if (p[0] < 40 || p[0] > W - 40 || p[1] < 40 || p[1] > H - 40) {
+      S.view.lat = lat; S.view.lon = lon;
+      if (S.view.zoom < 1.2) S.view.zoom = 1.2;
+      clampView();
+    }
+    renderSelcard(); draw();
+    toast('항법 목표: ' + (name || '목표'));
+  }
+
+  /* ---------------- 통계·추천 시트 ---------------- */
+  function periodLabel(p) {
+    if (p.mode === 'month') return p.month + '월';
+    return '이번 시기';
+  }
+  function nowWindow() {
+    var now = new Date();
+    var a = new Date(now.getTime() - 15 * 86400000), b = new Date(now.getTime() + 15 * 86400000);
+    return C.fmtDateShort(a).replace('-', '/') + ' ~ ' + C.fmtDateShort(b).replace('-', '/');
+  }
+  function openStatsSheet() {
+    S.hint = false;
+    renderStatsSheet();
+  }
+  function renderStatsSheet() {
+    var p = S.statsPeriod;
+    var now = new Date();
+    var rec = C.recommend(S.catches, { mode: p.mode, month: p.month, now: now, halfWindow: 15 });
+    var agg = rec.agg;
+    var selSp = S.statsSp;
+    var hasSp = selSp && agg.rows.some(function (r) { return r.sp === selSp; });
+    if (!hasSp) selSp = rec.top ? rec.top.sp : null;
+    var spots = C.clustersForSpecies(rec.clusters, selSp);
+
+    var html = sheetHeader('어획 통계 · 시기 추천', '기록 ' + C.fmtDateTime(now) + ' 기준 · 저장된 어획 ' + S.catches.length + '건');
+    html += '<div class="sh-scroll">';
+    html += '<div class="periods" role="group" aria-label="조회 기간">';
+    html += '<button type="button" class="pchip' + (p.mode === 'now' ? ' on' : '') + '" data-act="stats-period" data-mode="now">이번 시기 <span style="font-weight:600">(±15일)</span></button>';
+    for (var m = 1; m <= 12; m++) {
+      html += '<button type="button" class="pchip' + (p.mode === 'month' && p.month === m ? ' on' : '') + '" data-act="stats-period" data-mode="month" data-month="' + m + '">' + m + '월</button>';
+    }
+    html += '</div>';
+    html += '<p class="hint">' + (p.mode === 'now'
+      ? '오늘(' + C.fmtDateShort(now).replace('-', '/') + ') 앞뒤 15일 창 · ' + nowWindow() + ' — 해가 달라도 같은 시기의 기록을 모읍니다.'
+      : p.month + '월에 기록한 모든 해의 어획을 모읍니다.') + '</p>';
+
+    if (!rec.matched.length) {
+      html += '<div class="empty"><b>' + periodLabel(p) + '에 기록된 어획 마크가 없습니다</b>' +
+        '지도 아래 <b>어획 마크</b> 버튼을 누르고 어종(문어·참돔·우럭·광어·갑오징어·쏨뱅이·붉바리)을 한 번 누르면 그 순간의 위치와 날짜가 저장됩니다. 기록이 쌓이면 이 시기에 잡힌 어종과 포인트를 자동으로 추천해 드립니다.' +
+        '</div>';
+    } else {
+      var top = rec.top;
+      var topSp = C.spById(top.sp);
+      html += '<div class="reco"><div class="kicker">' + periodLabel(p) + ' 추천 어종 1순위</div>' +
+        '<div class="big"><span class="dot" style="background:' + C.spColor(top.sp, S.theme) + '"></span>' + esc(top.name) + '' +
+        '<small>' + top.qty + '마리 · ' + Math.round(top.share * 100) + '% · ' + top.spots + '곳</small></div>' +
+        '<p class="hint" style="margin-top:4px">이 기간 기록 ' + rec.matched.length + '건 · 합계 ' + agg.totalQty + '마리 · ' + rec.clusters.length + '곳의 포인트</p></div>';
+
+      html += '<div class="sec-title">어종 순위</div><div class="rank">';
+      agg.rows.forEach(function (r) {
+        var on = r.sp === selSp;
+        var w = Math.max(4, Math.round(r.share * 100));
+        html += '<button type="button" class="rankrow' + (on ? ' on' : '') + '" data-act="stats-sp" data-sp="' + r.sp + '">' +
+          '<span class="top"><span class="dot" style="background:' + C.spColor(r.sp, S.theme) + '"></span>' +
+          '<span class="nm">' + esc(r.name) + '</span>' +
+          '<span class="num">' + r.qty + '마리 · ' + Math.round(r.share * 100) + '% · ' + r.spots + '곳</span></span>' +
+          '<span class="bar"><i style="width:' + w + '%;background:' + C.spColor(r.sp, S.theme) + '"></i></span></button>';
+      });
+      html += '</div>';
+
+      var selName = selSp ? C.spName(selSp) : '';
+      html += '<div class="sec-title">추천 포인트' + (selName ? ' · ' + esc(selName) : '') + '</div>';
+      if (!spots.length) {
+        html += '<div class="empty">이 기간의 어획 마크가 없습니다.</div>';
+      } else {
+        html += '<div class="list">';
+        spots.slice(0, 8).forEach(function (cl, idx) {
+          var spParts = Object.keys(cl.spQty).sort(function (a, b) { return cl.spQty[b] - cl.spQty[a]; });
+          var meta = spParts.map(function (sp) {
+            return '<span class="spdot"><i style="background:' + C.spColor(sp, S.theme) + '"></i>' + esc(C.spName(sp)) + ' ' + cl.spQty[sp] + '</span>';
+          }).join(' ');
+          html += '<div class="spotcard"><div style="min-width:0">' +
+            '<div class="co">' + (idx + 1) + '. ' + C.fmtDMM(cl.lat, cl.lon) + '</div>' +
+            '<div class="meta">' + meta + ' <span>· 최근 ' + C.fmtDateShort(cl.lastTs).replace('-', '/') + '</span></div>' +
+            '</div><button type="button" class="btn primary sm" data-act="stats-nav" data-lat="' + cl.lat.toFixed(6) + '" data-lon="' + cl.lon.toFixed(6) + '" data-name="' + esc((selName || '어획') + ' 포인트 ' + (idx + 1)) + '">이 포인트로 항법</button></div>';
+        });
+        html += '</div>';
+        html += '<p class="hint">서로 0.4 NM(약 740m) 안에 있는 기록을 같은 포인트로 묶었습니다. 「이 포인트로 항법」을 누르면 차트가 그곳을 향한 침로선을 그립니다.</p>';
+      }
+    }
+
+    /* 전체 기간 요약 */
+    if (S.catches.length) {
+      var all = C.aggregateBySpecies(S.catches, 0.4);
+      html += '<div class="sec-title">전체 기간 요약</div><div class="chips">';
+      all.rows.forEach(function (r) {
+        html += '<span class="chip"><span class="dot" style="background:' + C.spColor(r.sp, S.theme) + '"></span>' + esc(r.name) + ' ' + r.qty + '</span>';
+      });
+      html += '</div>';
+    }
+    html += '<button type="button" class="btn full" data-act="open-catch">＋ 어획 마크 찍으러 가기</button>';
+    html += '</div>';
+    openSheet('stats', html);
+  }
+
+  /* ---------------- GPX · 목록 시트 ---------------- */
+  function openGpxSheet() {
+    S.hint = false;
+    S.pendingImport = null;
+    renderGpxSheet();
+  }
+  function renderGpxSheet() {
+    var html = sheetHeader('GPX · 내 기록', '내 포인트 ' + S.waypoints.length + ' · 어획 마크 ' + S.catches.length + ' · 항적 ' + S.track.length + '점');
+    html += '<div class="sh-scroll">';
+    html += '<div class="warning">보조 참고용 · 정식 해도 아님 — 수심은 ETOPO 2022 15″(약 450m) 격자이고 조위 보정이 없어 실제 수심과 다릅니다.</div>';
+
+    html += '<div class="sec-title">내보내기 / 가져오기</div>';
+    html += '<button type="button" class="btn primary full" data-act="gpx-export">GPX 내보내기 (포인트 + 어획 + 항적)</button>';
+    html += '<label class="btn full filebtn">GPX 불러오기 (내 플로터 파일)<input type="file" id="gpxFile" accept=".gpx,.xml,application/gpx+xml,text/xml"></label>';
+
+    if (S.pendingImport) {
+      var pi = S.pendingImport;
+      html += '<div class="srcbox"><div class="srcline"><span class="lbl">가져올 내용</span><b>' + esc(pi.fileName) + '</b></div>' +
+        '<div class="srcline"><span class="lbl">포인트 / 어획 / 항적</span><b>' + pi.waypoints.length + ' / ' + pi.catches.length + ' / ' + pi.track.length + '점</b></div>' +
+        '<div class="selacts"><button type="button" class="btn primary" data-act="gpx-import-confirm">추가 저장</button>' +
+        '<button type="button" class="btn" data-act="gpx-import-cancel">취소</button></div></div>';
+    }
+    html += '<p class="hint">불러온 파일의 웨이포인트는 이름·메모에 어종 이름(예: 문어)이 있으면 어획 마크로, 없으면 내 포인트로 저장합니다. 항적(trk)은 기존 항적 뒤에 이어 붙입니다.</p>';
+
+    html += '<div class="sec-title">내 포인트</div>';
+    if (!S.waypoints.length) {
+      html += '<div class="empty">저장한 내 포인트가 없습니다. 아래 <b>포인트 찍기</b>로 현재 위치나 지도 중심에 포인트를 남겨 보세요.</div>';
+    } else {
+      html += '<div class="list">';
+      S.waypoints.slice().reverse().forEach(function (wp) {
+        html += '<div class="listrow"><div class="li-main"><div class="li-name">' + esc(wp.name || '포인트') + '</div>' +
+          '<div class="li-sub">' + C.fmtDMM(wp.lat, wp.lon) + (wp.memo ? ' · ' + esc(wp.memo) : '') + '</div></div>' +
+          '<button type="button" class="btn sm" data-act="wp-nav" data-id="' + esc(wp.id) + '">항법</button>' +
+          '<button type="button" class="btn sm danger" data-act="wp-del" data-id="' + esc(wp.id) + '">삭제</button></div>';
+      });
+      html += '</div>';
+    }
+
+    html += '<div class="sec-title">어획 마크</div>';
+    if (!S.catches.length) {
+      html += '<div class="empty">아직 어획 마크가 없습니다. <b>어획 마크</b> 버튼에서 어종을 한 번 누르면 위치·날짜와 함께 저장됩니다.</div>';
+    } else {
+      var grouped = C.aggregateBySpecies(S.catches, 0.4);
+      html += '<div class="chips">';
+      grouped.rows.forEach(function (r) {
+        html += '<span class="chip"><span class="dot" style="background:' + C.spColor(r.sp, S.theme) + '"></span>' + esc(r.name) + ' ' + r.qty + '마리</span>';
+      });
+      html += '</div><div class="list">';
+      S.catches.slice().reverse().slice(0, 12).forEach(function (c) {
+        html += '<div class="listrow"><div class="li-main"><div class="li-name"><span class="dot" style="display:inline-block;vertical-align:-1px;margin-right:5px;background:' + C.spColor(c.sp, S.theme) + '"></span>' +
+          esc(C.spName(c.sp)) + ' ×' + C.normQty(c.qty) + '</div>' +
+          '<div class="li-sub">' + C.fmtDateTime(c.ts) + ' · ' + C.fmtDMM(c.lat, c.lon) + '</div></div>' +
+          '<button type="button" class="btn sm" data-act="catch-nav" data-id="' + esc(c.id) + '">항법</button></div>';
+      });
+      html += '</div>';
+      if (S.catches.length > 12) html += '<p class="hint">최근 12건만 표시합니다. 전체는 지도 마크 또는 통계·추천에서 확인하세요.</p>';
+    }
+
+    html += '<div class="sec-title">항적</div>';
+    html += '<div class="srcbox"><div class="srcline"><span class="lbl">저장된 항적</span><b>' + S.track.length + '점</b></div>' +
+      '<button type="button" class="btn danger" data-act="track-clear"' + (S.track.length ? '' : ' disabled') + '>항적 지우기</button></div>';
+    html += '</div>';
+    openSheet('gpx', html);
+    var fi = $('gpxFile');
+    if (fi) fi.addEventListener('change', onGpxFile);
+  }
+  function onGpxFile(ev) {
+    var f = ev.target.files && ev.target.files[0];
+    if (!f) return;
+    var fr = new FileReader();
+    fr.onload = function () {
+      var text = String(fr.result || '');
+      var parsed = C.parseGPX(text, 'i');
+      S.pendingImport = { fileName: f.name || 'GPX', waypoints: parsed.waypoints, catches: parsed.catches, track: parsed.track };
+      renderGpxSheet();
+      if (!parsed.waypoints.length && !parsed.catches.length && !parsed.track.length) {
+        S.pendingImport = null;
+        toast('GPX에서 웨이포인트·어획·항적을 찾지 못했습니다', 3000);
+      }
+    };
+    fr.onerror = function () { toast('파일을 읽지 못했습니다'); };
+    fr.readAsText(f);
+  }
+  function confirmImport() {
+    var pi = S.pendingImport;
+    if (!pi) return;
+    var addedW = 0, addedC = 0, addedT = 0;
+    pi.waypoints.forEach(function (w) {
+      var dup = S.waypoints.some(function (x) { return Math.abs(x.lat - w.lat) < 0.0003 && Math.abs(x.lon - w.lon) < 0.0003 && (x.name || '') === (w.name || ''); });
+      if (dup) return;
+      w.id = C.makeId('w');
+      if (!w.ts || isNaN(new Date(w.ts).getTime())) w.ts = new Date().toISOString();
+      if (C.saveWaypoint(store, w)) { S.waypoints.push(w); addedW++; }
+    });
+    pi.catches.forEach(function (c) {
+      var dup = S.catches.some(function (x) { return Math.abs(x.lat - c.lat) < 0.0003 && Math.abs(x.lon - c.lon) < 0.0003 && x.sp === c.sp && Math.abs(new Date(x.ts) - new Date(c.ts)) < 60000; });
+      if (dup) return;
+      c.id = C.makeId('c');
+      if (C.saveCatch(store, c)) { S.catches.push(c); addedC++; }
+    });
+    if (pi.track.length) {
+      pi.track.forEach(function (p) { S.track.push([p[0], p[1], p[2] || 0]); addedT++; });
+      if (S.track.length > 5000) S.track.splice(0, S.track.length - 5000);
+      saveTrackNow();
+    }
+    S.catches.sort(function (a, b) { return new Date(a.ts) - new Date(b.ts); });
+    S.waypoints.sort(function (a, b) { return new Date(a.ts) - new Date(b.ts); });
+    S.pendingImport = null;
+    renderGpxSheet(); draw();
+    toast('가져오기 완료 · 포인트 ' + addedW + ' · 어획 ' + addedC + ' · 항적 ' + addedT + '점');
+  }
+  function exportGPX() {
+    var now = new Date();
+    var xml = C.buildGPX({ title: '군산 보조 플로터 내보내기', waypoints: S.waypoints, catches: S.catches, track: S.track, now: now });
+    var blob = new Blob([xml], { type: 'application/gpx+xml;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = '군산_플로터_' + now.getFullYear() + C.pad2(now.getMonth() + 1) + C.pad2(now.getDate()) + '_' + C.pad2(now.getHours()) + C.pad2(now.getMinutes()) + '.gpx';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+    toast('GPX 파일 생성 · 포인트 ' + S.waypoints.length + ' · 어획 ' + S.catches.length + ' · 항적 ' + S.track.length + '점');
+  }
+
+  /* ---------------- 출처 시트 ---------------- */
+  function openInfoSheet() {
+    var bm = BATHY.meta, pm = PTS.meta;
+    var html = sheetHeader('데이터 출처와 한계', '보조 참고용 · 정식 해도 대체 불가');
+    html += '<div class="sh-scroll">';
+    html += '<div class="warning">이 앱은 정식 해도·전자해도·어군탐지기를 대신하지 않는 <b>보조 참고용</b> 차트입니다. 암초·어초 수심, 조류, 조위, 수온은 반영되지 않았습니다. 출항 전 공식 해도와 현장 상황을 확인하세요.</div>';
+
+    html += '<div class="sec-title">수심 · 등심선</div><div class="src-list">' +
+      '<p><b>' + esc(bm.source) + '</b></p>' +
+      '<dl class="kv"><dt>격자</dt><dd>15 arc-sec · ' + bm.grid.nlon + '×' + bm.grid.nlat + '칸 (' + bm.gridMeters.lat + 'm × ' + bm.gridMeters.lon + 'm, 약 450m)</dd>' +
+      '<dt>범위</dt><dd>위도 ' + BBOX.minLat + '~' + BBOX.maxLat + ' · 경도 ' + BBOX.minLon + '~' + BBOX.maxLon + '</dd>' +
+      '<dt>등심선</dt><dd>' + bm.levels.join(' · ') + ' m (' + bm.counts.contourLines + '개 선)</dd>' +
+      '<dt>표고 기준</dt><dd>' + esc(bm.datum) + '</dd></dl>' +
+      '<p class="hint">표시 수심은 450m 격자값을 보간·평활한 값입니다. 실제 해저 지형과 5~15m 차이가 날 수 있고, 조위(물때)에 따른 수심 변화는 반영되지 않았습니다. 해양수산부 KHOA BADA2024 150m 격자(전국 txt 약 185MB, 한 번에 이어받기 불가)는 스크립트로 군산 구간만 받을 수 없어 사용하지 않았습니다.</p>' +
+      '</div>';
+
+    html += '<div class="sec-title">해안선 · 육지</div><div class="src-list"><p><b>' + esc(bm.coastSource) + '</b><br>기준 시각 ' + esc(bm.coastDate) + ' · 폴리곤을 단순화해 표시합니다.</p></div>';
+
+    html += '<div class="sec-title">어초 · 침선 포인트</div><div class="src-list">' +
+      '<p><b>인공어초 ' + pm.counts.reef + '곳</b> — ' + esc(pm.sources[0]) + '<br>시설년도 1986~2019 · 수량 ' + pm.stats.reefSumQty.toLocaleString() + '개 · 면적 ' + pm.stats.reefSumAreaHa.toLocaleString() + 'ha · 2026년 신규 설치분 미수록</p>' +
+      '<p><b>침선 ' + pm.counts.wreck + '척</b> — ' + esc(pm.sources[1]) + '<br>위치 불명확 ' + pm.stats.wreckUnclear + '척은 빈 사각형으로 표시</p>' +
+      '<p class="hint">좌표계 WGS84 · 정리일 ' + esc(pm.generated) + '. 공공데이터포털 공개 자료만 포함하며 사설 포인트는 없습니다.</p>' +
+      '</div>';
+
+    html += '<div class="sec-title">저장된 기록</div><div class="src-list">' +
+      '<p>어획 마크 ' + S.catches.length + '건 · 내 포인트 ' + S.waypoints.length + '개 · 항적 ' + S.track.length + '점<br>' +
+      '<span class="hint">기록은 이 기기(브라우저)의 저장소(localStorage)에 항목별 키(catch:…, wp:…)로 저장되며, GPX로 내보내 백업할 수 있습니다.</span></p></div>';
+    html += '</div>';
+    openSheet('info', html);
+  }
+
+  /* ============================================================
+     포인터 · 탭 상호작용
+     ============================================================ */
+  var pointers = new Map();
+  var drag = null;
+  var pinchPrev = null;
+
+  function canvasXY(ev) {
+    var r = canvas.getBoundingClientRect();
+    return { x: ev.clientX - r.left, y: ev.clientY - r.top };
+  }
+  function hitTest(x, y) {
+    var best = null, bestD = Infinity;
+    for (var i = 0; i < hits.length; i++) {
+      var h = hits[i];
+      var d = Math.hypot(h.x - x, h.y - y);
+      if (d <= h.r + 10 && (d - h.r) < bestD) { best = h; bestD = d - h.r; }
+    }
+    return best;
+  }
+  function handleTap(x, y) {
+    var h = hitTest(x, y);
+    if (h) { select(h.kind, h.ref); return; }
+    var g = unproject(x, y);
+    var lat = g[0], lon = g[1];
+    if (lat >= BBOX.minLat - 0.02 && lat <= BBOX.maxLat + 0.02 && lon >= BBOX.minLon - 0.03 && lon <= BBOX.maxLon + 0.03) {
+      select('probe', { lat: lat, lon: lon });
+    } else {
+      clearSelection();
+    }
+  }
+
+  canvas.addEventListener('pointerdown', function (ev) {
+    canvas.setPointerCapture(ev.pointerId);
+    pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (pointers.size === 1) {
+      drag = { x: ev.clientX, y: ev.clientY, t: Date.now(), moved: false };
+      pinchPrev = null;
+    } else if (pointers.size === 2) {
+      drag = null;
+      var p = Array.from(pointers.values());
+      pinchPrev = { d: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y), mx: (p[0].x + p[1].x) / 2, my: (p[0].y + p[1].y) / 2 };
+    }
+  });
+  canvas.addEventListener('pointermove', function (ev) {
+    var p = pointers.get(ev.pointerId);
+    if (!p) return;
+    var dx = ev.clientX - p.x, dy = ev.clientY - p.y;
+    p.x = ev.clientX; p.y = ev.clientY;
+    if (pointers.size === 2 && pinchPrev) {
+      var arr = Array.from(pointers.values());
+      var nd = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
+      var nmx = (arr[0].x + arr[1].x) / 2, nmy = (arr[0].y + arr[1].y) / 2;
+      if (pinchPrev.d > 10 && nd > 10) {
+        var rel = canvasXY({ clientX: nmx, clientY: nmy });
+        if (S.follow) { S.follow = false; updateFollowUi(); }
+        panBy(nmx - pinchPrev.mx, nmy - pinchPrev.my);
+        zoomAt(rel.x, rel.y, nd / pinchPrev.d);
+      }
+      pinchPrev = { d: nd, mx: nmx, my: nmy };
+    } else if (pointers.size === 1 && drag) {
+      if (!drag.moved && Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) > 6) {
+        drag.moved = true;
+        if (S.follow) { S.follow = false; updateFollowUi(); toast('차트를 직접 조작해 따라가기를 해제했습니다', 1800); }
+      }
+      if (drag.moved) panBy(dx, dy);
+    }
+  });
+  function endPointer(ev) {
+    var p = pointers.get(ev.pointerId);
+    if (!p) return;
+    pointers.delete(ev.pointerId);
+    if (pointers.size === 0) {
+      if (drag && !drag.moved && (Date.now() - drag.t) < 700 && ev.type === 'pointerup') {
+        var xy = canvasXY(ev);
+        handleTap(xy.x, xy.y);
+      }
+      drag = null; pinchPrev = null;
+    } else if (pointers.size === 1) {
+      pinchPrev = null;
+      var rest = Array.from(pointers.values())[0];
+      drag = { x: rest.x, y: rest.y, t: Date.now(), moved: true };
+    }
+  }
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('wheel', function (ev) {
+    ev.preventDefault();
+    var xy = canvasXY(ev);
+    var f = Math.exp(-ev.deltaY * 0.0016);
+    zoomAt(xy.x, xy.y, clamp(f, 0.5, 2));
+  }, { passive: false });
+
+  /* ============================================================
+     버튼 · 위임 클릭 처리
+     ============================================================ */
+  btnGps.addEventListener('click', function () {
+    if (S.gps.active) stopGps(); else startGps();
+  });
+  btnFollow.addEventListener('click', function () { setFollow(!S.follow); });
+  $('btnCatch').addEventListener('click', function () { openCatchSheet(null); });
+  $('btnWp').addEventListener('click', function () { openWpSheet(null); });
+  $('btnStats').addEventListener('click', function () { openStatsSheet(); });
+  $('btnGpx').addEventListener('click', function () { openGpxSheet(); });
+  $('btnInfo').addEventListener('click', function () { openInfoSheet(); });
+  btnTheme.addEventListener('click', function () {
+    S.theme = S.theme === 'night' ? 'day' : 'night';
+    C.setPref(store, 'theme', S.theme);
+    applyTheme(); renderSelcard(); draw();
+    if (S.sheet === 'catch') renderCatchSheet();
+    if (S.sheet === 'stats') renderStatsSheet();
+    if (S.sheet === 'gpx') renderGpxSheet();
+  });
+  $('btnZoomIn').addEventListener('click', function () { zoomAt(W / 2, H / 2, 1.5); });
+  $('btnZoomOut').addEventListener('click', function () { zoomAt(W / 2, H / 2, 1 / 1.5); });
+  $('btnFit').addEventListener('click', function () {
+    S.view.zoom = 1; S.view.lat = (BBOX.minLat + BBOX.maxLat) / 2; S.view.lon = (BBOX.minLon + BBOX.maxLon) / 2;
+    clampView(); draw();
+  });
+  $('btnLocate').addEventListener('click', function () {
+    if (S.gps.lat == null) { toast(S.gps.active ? 'GPS 위치를 기다리는 중입니다' : 'GPS를 먼저 시작하세요'); return; }
+    S.view.lat = S.gps.lat; S.view.lon = S.gps.lon;
+    if (S.view.zoom < 3) S.view.zoom = Math.max(S.view.zoom, 6);
+    clampView(); draw();
+  });
+
+  document.addEventListener('click', function (ev) {
+    var el = ev.target.closest ? ev.target.closest('[data-act]') : null;
+    if (!el) return;
+    var act = el.getAttribute('data-act');
+    var d = el.dataset || {};
+
+    if (act === 'close-sheet') { closeSheet(); return; }
+    if (act === 'toggle-layer') {
+      var id = el.getAttribute('data-layer');
+      S.layers[id] = !S.layers[id];
+      el.setAttribute('aria-pressed', S.layers[id] ? 'true' : 'false');
+      C.setPref(store, 'layers', S.layers);
+      draw(); return;
+    }
+    if (act === 'hint-close') { S.hint = false; renderSelcard(); return; }
+    if (act === 'sel-close') { clearSelection(); return; }
+    if (act === 'nav-clear') { S.nav = null; renderSelcard(); draw(); toast('항법 안내를 해제했습니다'); return; }
+
+    if (act === 'sel-nav') {
+      var sel = S.selected;
+      if (!sel || sel.kind === 'probe') return;
+      var r = sel.ref, nm = '';
+      if (sel.kind === 'reef') nm = (r.name || '어초') + ' 어초';
+      else if (sel.kind === 'wreck') nm = (r.name || '침선');
+      else if (sel.kind === 'catch') nm = C.spName(r.sp) + ' 포인트';
+      else if (sel.kind === 'wp') nm = r.name || '포인트';
+      setNav(r.lat, r.lon, nm);
+      return;
+    }
+    if (act === 'sel-edit') {
+      if (S.selected && S.selected.kind === 'catch') openCatchSheet(S.selected.ref);
+      else if (S.selected && S.selected.kind === 'wp') openWpSheet(S.selected.ref);
+      return;
+    }
+    if (act === 'sel-delete') { deleteSelected(); return; }
+    if (act === 'sel-save-probe') {
+      if (S.selected && S.selected.kind === 'probe') {
+        var probe = S.selected;
+        S.sheetCtx = { mode: 'new', src: 'center' };
+        var wp = { id: C.makeId('w'), name: '포인트 ' + (S.waypoints.length + 1), memo: '',
+                   lat: Number(probe.lat.toFixed(6)), lon: Number(probe.lon.toFixed(6)), ts: new Date().toISOString() };
+        /* 지도 중심 값을 잠시 해당 지점으로 맞춰 저장 */
+        var oldView = { lat: S.view.lat, lon: S.view.lon };
+        S.view.lat = probe.lat; S.view.lon = probe.lon;
+        if (!C.saveWaypoint(store, wp)) { toast('저장하지 못했습니다'); S.view.lat = oldView.lat; S.view.lon = oldView.lon; return; }
+        S.waypoints.push(wp);
+        S.view.lat = oldView.lat; S.view.lon = oldView.lon;
+        select('wp', wp);
+        toast('포인트로 저장했습니다');
+      }
+      return;
+    }
+
+    /* ---- 어획 마크 시트 ---- */
+    if (act === 'pick-sp') {
+      var spId = el.getAttribute('data-sp');
+      var ctx = S.sheetCtx;
+      if (!ctx) return;
+      if (ctx.mode === 'edit') {
+        ctx.sp = spId;
+        var btns = sheetBody.querySelectorAll('.spbtn');
+        for (var i = 0; i < btns.length; i++) btns[i].classList.toggle('on', btns[i].getAttribute('data-sp') === spId);
+      } else {
+        saveNewCatch(spId);
+      }
+      return;
+    }
+    if (act === 'qty-inc' || act === 'qty-dec') {
+      var cx = S.sheetCtx; if (!cx) return;
+      cx.qty = C.normQty((cx.qty || 1) + (act === 'qty-inc' ? 1 : -1));
+      var qn = $('qtyNum'); if (qn) qn.textContent = cx.qty;
+      return;
+    }
+    if (act === 'src-gps' || act === 'src-center') {
+      var c2 = S.sheetCtx; if (!c2) return;
+      if (act === 'src-gps' && !gpsLive()) { toast('GPS 위치를 아직 받지 못했습니다'); return; }
+      c2.src = act === 'src-gps' ? 'gps' : 'center';
+      var mem = $('catchMemo'); if (mem) c2.memo = mem.value;
+      if (S.sheet === 'catch') renderCatchSheet(); else if (S.sheet === 'wp') renderWpSheet();
+      return;
+    }
+    if (act === 'toggle-spfilter') {
+      var sid = el.getAttribute('data-sp');
+      S.spFilter[sid] = !S.spFilter[sid];
+      el.classList.toggle('on', S.spFilter[sid]);
+      el.setAttribute('aria-pressed', S.spFilter[sid] ? 'true' : 'false');
+      C.setPref(store, 'spfilter', S.spFilter);
+      draw();
+      var det = el.closest('details');
+      if (det) {
+        var on = 0; C.SPECIES.forEach(function (s) { if (S.spFilter[s.id]) on++; });
+        var sm = det.querySelector('summary'); if (sm) sm.textContent = '지도에 표시할 어종 (' + on + '/7)';
+      }
+      return;
+    }
+    if (act === 'catch-edit-save') {
+      var ce = S.sheetCtx; if (!ce || ce.mode !== 'edit') return;
+      var mk = ce.mark;
+      mk.sp = ce.sp; mk.qty = C.normQty(ce.qty); mk.memo = (ce.memo || '').trim();
+      if (ce.dt && !isNaN(ce.dt.getTime())) mk.ts = ce.dt.toISOString();
+      C.saveCatch(store, mk);
+      S.catches.sort(function (a, b) { return new Date(a.ts) - new Date(b.ts); });
+      closeSheet(); renderSelcard(); draw();
+      toast('어획 마크를 수정했습니다');
+      return;
+    }
+    if (act === 'catch-edit-delete') { closeSheet(); deleteSelected(); return; }
+
+    /* ---- 내 포인트 시트 ---- */
+    if (act === 'wp-save') { saveWpFromSheet(); return; }
+    if (act === 'wp-delete') {
+      if (S.sheetCtx && S.sheetCtx.wp) {
+        var w0 = S.sheetCtx.wp;
+        C.deleteWaypoint(store, w0.id);
+        S.waypoints = S.waypoints.filter(function (w) { return w !== w0; });
+        S.selected = null;
+        closeSheet(); renderSelcard(); draw(); toast('포인트를 삭제했습니다');
+      }
+      return;
+    }
+
+    /* ---- 통계 ---- */
+    if (act === 'stats-period') {
+      var mode = el.getAttribute('data-mode');
+      if (mode === 'month') { S.statsPeriod = { mode: 'month', month: Number(el.getAttribute('data-month')) }; }
+      else { S.statsPeriod = { mode: 'now', month: new Date().getMonth() + 1 }; }
+      S.statsSp = null;
+      renderStatsSheet(); return;
+    }
+    if (act === 'stats-sp') {
+      S.statsSp = el.getAttribute('data-sp');
+      renderStatsSheet(); return;
+    }
+    if (act === 'stats-nav') {
+      var la = parseFloat(el.getAttribute('data-lat')), lo = parseFloat(el.getAttribute('data-lon'));
+      var nm2 = el.getAttribute('data-name') || '어획 포인트';
+      closeSheet();
+      setNav(la, lo, nm2);
+      return;
+    }
+    if (act === 'open-catch') { closeSheet(); openCatchSheet(null); return; }
+
+    /* ---- GPX·목록 ---- */
+    if (act === 'gpx-export') { exportGPX(); return; }
+    if (act === 'gpx-import-confirm') { confirmImport(); return; }
+    if (act === 'gpx-import-cancel') { S.pendingImport = null; renderGpxSheet(); return; }
+    if (act === 'wp-nav' || act === 'catch-nav') {
+      var id2 = el.getAttribute('data-id');
+      var arr2 = act === 'wp-nav' ? S.waypoints : S.catches;
+      for (var k2 = 0; k2 < arr2.length; k2++) {
+        if (arr2[k2].id === id2) {
+          var o2 = arr2[k2];
+          var n2 = act === 'wp-nav' ? (o2.name || '포인트') : (C.spName(o2.sp) + ' 포인트');
+          closeSheet(); setNav(o2.lat, o2.lon, n2);
+          break;
+        }
+      }
+      return;
+    }
+    if (act === 'wp-del') {
+      var id3 = el.getAttribute('data-id');
+      for (var k3 = 0; k3 < S.waypoints.length; k3++) {
+        if (S.waypoints[k3].id === id3) {
+          var w3 = S.waypoints[k3];
+          C.deleteWaypoint(store, w3.id);
+          S.waypoints.splice(k3, 1);
+          if (S.selected && S.selected.ref === w3) S.selected = null;
+          break;
+        }
+      }
+      renderGpxSheet(); renderSelcard(); draw(); toast('포인트를 삭제했습니다');
+      return;
+    }
+    if (act === 'track-clear') {
+      if (!S.track.length) return;
+      S.track = [];
+      C.saveTrack(store, []);
+      renderGpxSheet(); draw(); toast('항적을 지웠습니다');
+      return;
+    }
+  });
+
+  /* 키보드 접근성: ESC로 시트/선택 닫기 */
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape') {
+      if (S.sheet) closeSheet();
+      else if (S.selected) clearSelection();
+    }
+  });
+
+  window.addEventListener('resize', resize);
+  if (window.ResizeObserver) new ResizeObserver(function () { resize(); }).observe(stage);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) saveTrackNow(); });
+  window.addEventListener('pagehide', function () { saveTrackNow(); });
+
+  /* ============================================================
+     초기화
+     ============================================================ */
+  function init() {
+    buildPaths();
+    S.theme = C.getPref(store, 'theme', 'day') === 'night' ? 'night' : 'day';
+    applyTheme();
+    var savedLayers = C.getPref(store, 'layers', null);
+    if (savedLayers && typeof savedLayers === 'object') {
+      Object.keys(S.layers).forEach(function (k) { if (typeof savedLayers[k] === 'boolean') S.layers[k] = savedLayers[k]; });
+    }
+    var savedSp = C.getPref(store, 'spfilter', null);
+    if (savedSp && typeof savedSp === 'object') {
+      C.SPECIES.forEach(function (sp) { if (typeof savedSp[sp.id] === 'boolean') S.spFilter[sp.id] = savedSp[sp.id]; });
+    }
+    S.catches = C.loadCatches(store);
+    S.waypoints = C.loadWaypoints(store);
+    S.track = C.loadTrack(store);
+    renderLayerBar();
+    updateLive();
+    resize();
+    renderSelcard();
+    draw();
+  }
+
+  init();
+})();
+</script>
+<script>
+/* 오프라인 PWA: 서비스 워커 등록 */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('./sw.js').catch(function () {});
+  });
+}
+</script>
+</body>
+</html>
